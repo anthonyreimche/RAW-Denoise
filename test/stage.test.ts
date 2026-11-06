@@ -1,0 +1,92 @@
+// The stage contract: ids under the manifest's, distinct under the core's
+// four-character stage hash, the order darktable runs raw denoise in, idle by
+// default, and each draw cheap enough that no GPU watchdog fires.
+
+import { describe, expect, it } from "vitest";
+import manifest from "../safelight.json";
+import { glslLiteral, inlineGlsl, passGlsl } from "../src/glsl";
+import { BANDS, CAMERA_FROM_WORKING, COLOURS, CURVES, WORKING_FROM_CAMERA } from "../src/model";
+import { COLOUR_STAGE_IDS, DRAWS, PARAMS_STAGE_ID, STAGE_IDS } from "../src/params";
+import { PRIORITY, allStages, colourStage, paramsStage } from "../src/stage";
+import { passFetches } from "./fetch-budget";
+
+/** shader-compiler.ts hashStageId, which namespaces a stage's uniforms. */
+function hashStageId(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = ((h << 5) - h + id.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36).slice(0, 4);
+}
+
+describe("stages", () => {
+  it("are named under the manifest's id and hash apart", () => {
+    for (const id of STAGE_IDS) expect(id.startsWith(`${manifest.id}.`)).toBe(true);
+    expect(new Set(STAGE_IDS.map(hashStageId)).size).toBe(STAGE_IDS.length);
+    expect(allStages().map((s) => s.id)).toEqual([...STAGE_IDS]);
+  });
+
+  it("run in the decode phase after lens fringe correction and before capture sharpening", () => {
+    for (const s of allStages()) {
+      expect(s.phase).toBe("decode");
+      expect(s.priority).toBeGreaterThan(0);
+      expect(s.priority).toBeLessThan(10);
+    }
+    expect(paramsStage().priority).toBe(PRIORITY);
+  });
+
+  it("read the image as edited up to them", () => {
+    for (const colour of COLOURS) expect(colourStage(colour).reads).toBe("current");
+  });
+
+  it("are idle by default: no draws, zero thresholds, off", () => {
+    for (const colour of COLOURS) {
+      const s = colourStage(colour);
+      expect(s.uniforms.find((u) => u.key === "draws")?.default).toBe(0);
+      expect(s.uniforms.find((u) => u.key === "thresholds")?.default).toEqual([0, 0, 0, 0, 0]);
+      expect(s.passes?.[0].iterations).toEqual({ key: "draws", max: DRAWS });
+    }
+    expect(paramsStage().uniforms.find((u) => u.key === "on")?.default).toBe(0);
+    expect(paramsStage().uniforms.find((u) => u.key === "curves")?.default).toHaveLength(CURVES.length * BANDS);
+  });
+
+  it("each denoise their own camera channel", () => {
+    expect(COLOUR_STAGE_IDS).toHaveLength(3);
+    for (const colour of COLOURS) {
+      const row = `vec3(${CAMERA_FROM_WORKING[colour].map(glslLiteral).join(", ")})`;
+      const column = `vec3(${WORKING_FROM_CAMERA.map((r) => glslLiteral(r[colour])).join(", ")})`;
+      expect(passGlsl(colour)).toContain(row);
+      expect(inlineGlsl(colour)).toContain(row);
+      expect(inlineGlsl(colour)).toContain(column);
+    }
+    expect(new Set(COLOURS.map(passGlsl)).size).toBe(3);
+  });
+
+  it("take their params stage id from the edit keys' stage", () => {
+    expect(PARAMS_STAGE_ID).toBe(`${manifest.id}.params`);
+  });
+});
+
+describe("cost", () => {
+  it("reads at most ten texels per draw, five draws a chain", () => {
+    for (const colour of COLOURS) {
+      const pass = colourStage(colour).passes![0];
+      expect(passFetches(pass)).toBeLessThanOrEqual(10);
+      expect(DRAWS).toBe(BANDS);
+    }
+  });
+});
+
+describe("glslLiteral", () => {
+  it("always prints a decimal point", () => {
+    for (const v of [1, -10000, 0.0515, 1e-12, 3e21]) {
+      expect(glslLiteral(v)).toMatch(/^-?\d+\.\d*(e-?\d+)?$/);
+      expect(Number(glslLiteral(v))).toBeCloseTo(v, 9);
+    }
+  });
+
+  it("leaves no bare integer float constant in the GLSL", () => {
+    for (const colour of COLOURS) {
+      const src = colourStage(colour).passes![0].helpers! + passGlsl(colour) + inlineGlsl(colour);
+      expect(src).not.toMatch(/float\s+\w+\s*=\s*-?\d+\s*;/);
+    }
+  });
+});

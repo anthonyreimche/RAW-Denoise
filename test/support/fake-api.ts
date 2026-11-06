@@ -1,0 +1,157 @@
+// A stand-in Safelight API for unit tests, over real React and zustand. It has
+// only what this extension uses: reading any other member throws, naming it,
+// so a test shows what to add here when the extension starts using more.
+//
+// The photo's edit is the develop store's param bag, so the panel's scope and
+// the controller see the same values. Core's Slider is a stub that keeps the
+// props it was last drawn with; the UI kit's Toggle and SegmentedControl are
+// plain buttons a test can click.
+
+import * as React from "react";
+import { create, type StoreApi, type UseBoundStore } from "zustand";
+import type { PanelContribution, ParamScope, ProcessingStageContribution, SafelightAPI, SliderProps, ToggleProps, SegmentedControlProps } from "../../src/safelight";
+
+interface DevelopFake {
+  photoId: string | null;
+  paramBag: Record<string, unknown>;
+  setDynParams(patch: Record<string, unknown>): void;
+  commitEdit(label: string): Promise<void>;
+}
+
+export interface FakePhoto {
+  mimeType?: string;
+  exif?: { cameraMake?: string; cameraModel?: string; rawExposureBias?: number };
+}
+
+interface CatalogFake {
+  photos: (FakePhoto & { id: string })[];
+}
+
+export interface Rig {
+  api: SafelightAPI;
+  panels: PanelContribution[];
+  stages: ProcessingStageContribution[];
+  unregistered: string[];
+  develop: UseBoundStore<StoreApi<DevelopFake>>;
+  catalog: UseBoundStore<StoreApi<CatalogFake>>;
+  settings: Map<string, unknown>;
+  /** The photo's param bag, by qualified key, without defaults. */
+  params(): Readonly<Record<string, unknown>>;
+  /** The labels of the undo steps the extension made, in order. */
+  commits: string[];
+  /** The latest props of each slider drawn in `root`, in document order. */
+  sliders(root: ParentNode): SliderProps[];
+}
+
+export const NIKON_RAW: FakePhoto = { mimeType: "image/x-nikon-nef", exif: { cameraMake: "NIKON CORPORATION", cameraModel: "NIKON D3100" } };
+export const FUJI_XTRANS: FakePhoto = { mimeType: "image/x-fuji-raf", exif: { cameraMake: "FUJIFILM", cameraModel: "X-T3" } };
+
+export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto = NIKON_RAW): Rig {
+  const panels: PanelContribution[] = [];
+  const stages: ProcessingStageContribution[] = [];
+  const unregistered: string[] = [];
+  const commits: string[] = [];
+  const settings = new Map<string, unknown>();
+  const defaults = new Map<string, unknown>();
+  const sliderProps = new Map<number, SliderProps>();
+  let nextSlider = 0;
+
+  const develop = create<DevelopFake>()((set) => ({
+    photoId: "p1",
+    paramBag: { ...initial },
+    setDynParams: (patch) =>
+      set((s) => {
+        const next = { ...s.paramBag, ...patch };
+        for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
+        return { paramBag: next };
+      }),
+    commitEdit: async (label) => void commits.push(label),
+  }));
+  const catalog = create<CatalogFake>()(() => ({ photos: [{ id: "p1", ...photo }] }));
+
+  function useParamScope(): ParamScope {
+    const params = develop((s) => s.paramBag);
+    return {
+      maskId: null,
+      getParam: (key) => (key in params ? params[key] : defaults.get(key)),
+      getParams: () => params,
+      setParams: (patch) => develop.getState().setDynParams(patch),
+      commit: (label) => void commits.push(label),
+    };
+  }
+
+  function Slider(props: SliderProps) {
+    const id = React.useRef(nextSlider++).current;
+    sliderProps.set(id, props);
+    return React.createElement("div", { "data-slider": id }, `${props.label} ${props.value}`);
+  }
+
+  function Toggle(props: ToggleProps) {
+    return React.createElement("button", { role: "switch", "aria-checked": props.checked, onClick: () => props.onChange(!props.checked) }, props.label);
+  }
+
+  function SegmentedControl(props: SegmentedControlProps) {
+    return React.createElement(
+      "div",
+      { role: "tablist" },
+      props.options.map((o) =>
+        React.createElement("button", { key: o.value, role: "tab", "aria-selected": o.value === props.value, onClick: () => props.onChange(o.value) }, o.label),
+      ),
+    );
+  }
+
+  function Stack(props: { children: React.ReactNode; style?: React.CSSProperties }) {
+    return React.createElement("div", { style: props.style }, props.children);
+  }
+
+  const members = {
+    version: 1,
+    extensionId: "raw-denoise",
+    react: React,
+    registerPanel: (c: PanelContribution) => void panels.push(c),
+    registerProcessingStage: (c: ProcessingStageContribution) => {
+      stages.push(c);
+      for (const u of c.uniforms) defaults.set(`${c.id}.${u.key}`, u.default);
+    },
+    unregisterProcessingStage: (id: string) => void unregistered.push(id),
+    components: { Slider },
+    ui: { Toggle, SegmentedControl, Stack },
+    develop: { useParamScope },
+    settings: {
+      get: <T>(key: string, fallback: T): T => (settings.has(key) ? (settings.get(key) as T) : fallback),
+      set: (key: string, value: unknown) => void settings.set(key, value),
+    },
+    stores: { useDevelopStore: develop, useCatalogStore: catalog },
+  };
+
+  return {
+    api: strict(members, "api") as unknown as SafelightAPI,
+    panels,
+    stages,
+    unregistered,
+    develop,
+    catalog,
+    settings,
+    params: () => develop.getState().paramBag,
+    commits,
+    sliders: (root) =>
+      [...root.querySelectorAll("[data-slider]")].map((el) => {
+        const props = sliderProps.get(Number(el.getAttribute("data-slider")));
+        if (!props) throw new Error("a slider without props");
+        return props;
+      }),
+  };
+}
+
+/** Wraps a plain object so reading a member it lacks throws, naming the member. */
+function strict<T extends object>(target: T, path: string): T {
+  return new Proxy(target, {
+    get(obj, key, receiver) {
+      if (typeof key === "symbol" || key === "then" || key === "toJSON") return Reflect.get(obj, key, receiver);
+      if (!(key in obj)) throw new Error(`The fake API has no ${path}.${key}. Add it to test/support/fake-api.ts.`);
+      const value: unknown = Reflect.get(obj, key, receiver);
+      const isPlainObject = typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype;
+      return isPlainObject && key !== "react" ? strict(value, `${path}.${key}`) : value;
+    },
+  });
+}
