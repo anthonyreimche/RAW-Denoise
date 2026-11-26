@@ -507,93 +507,93 @@ function Fe(e) {
 	let t = getComputedStyle(e).backgroundColor.match(/\d+(?:\.\d+)?/g);
 	return !t || (Number(t[0]) + Number(t[1]) + Number(t[2])) / 765 < .5;
 }
-function Ie({ curves: t, selected: n, onChange: i, onCommit: a }) {
-	let o = X.useRef(null), c = X.useRef(null), l = X.useRef(null), [u, d] = X.useState(240), [f, p] = X.useState(null), [m, h] = X.useState(S.initial), [ee, g] = X.useState(0), _ = X.useRef(m);
-	_.current = m;
-	let v = Math.round(u * .6);
+function Ie({ curves: t, selected: n, onChange: i, onCommit: a, title: o }) {
+	let c = X.useRef(null), l = X.useRef(null), u = X.useRef(null), [d, f] = X.useState(240), [p, m] = X.useState(null), [h, ee] = X.useState(S.initial), [g, _] = X.useState(0), v = X.useRef(h);
+	v.current = h;
+	let y = Math.round(d * .6);
 	X.useEffect(() => {
-		let e = c.current;
+		let e = l.current;
 		if (!e || typeof ResizeObserver > "u") return;
 		let t = new ResizeObserver((e) => {
 			let t = e[0].contentRect.width;
-			t > 0 && d(Math.round(t));
+			t > 0 && f(Math.round(t));
 		});
 		return t.observe(e), () => t.disconnect();
-	}, []), X.useEffect(() => {
-		let e = new MutationObserver(() => g((e) => e + 1));
-		return e.observe(document.documentElement, { attributes: !0 }), e.observe(document.body, { attributes: !0 }), () => e.disconnect();
-	}, []), X.useEffect(() => {
-		let e = o.current;
+	}, []), X.useEffect(() => Z.stores.useThemeStore.subscribe((e, t) => {
+		e.activeId !== t.activeId && _((e) => e + 1);
+	}), []), X.useEffect(() => {
+		let e = c.current;
 		if (!e) return;
 		let t = (e) => {
-			e.preventDefault(), h(te(_.current, Math.sign(e.deltaY)));
+			e.preventDefault(), ee(te(v.current, Math.sign(e.deltaY)));
 		};
 		return e.addEventListener("wheel", t, { passive: !1 }), () => e.removeEventListener("wheel", t);
 	}, []), X.useEffect(() => {
-		let e = o.current, r = e?.getContext("2d");
+		let e = c.current, r = e?.getContext("2d");
 		if (!e || !r) return;
 		let i = window.devicePixelRatio || 1;
-		e.width = u * i, e.height = v * i, r.setTransform(i, 0, 0, i, 0, 0), Pe(r, u, v, t, n, f, m, Fe(e));
+		e.width = d * i, e.height = y * i, r.setTransform(i, 0, 0, i, 0, 0), Pe(r, d, y, t, n, p, h, Fe(e));
 	}, [
 		t,
 		n,
-		f,
-		m,
-		u,
-		v,
-		ee
+		p,
+		h,
+		d,
+		y,
+		g
 	]);
-	let y = (e) => {
-		let t = e.currentTarget.getBoundingClientRect(), n = t.width > 0 ? u / t.width : 1, r = t.height > 0 ? v / t.height : 1;
+	let C = (e) => {
+		let t = e.currentTarget.getBoundingClientRect(), n = t.width > 0 ? d / t.width : 1, r = t.height > 0 ? y / t.height : 1;
 		return {
-			x: je(((e.clientX - t.left) * n - Q) / (u - 12)),
-			y: je(1 - ((e.clientY - t.top) * r - Q) / (v - 12))
+			x: je(((e.clientX - t.left) * n - Q) / (d - 12)),
+			y: je(1 - ((e.clientY - t.top) * r - Q) / (y - 12))
 		};
 	};
 	return /* @__PURE__ */ X.createElement("div", {
-		ref: c,
+		ref: l,
 		style: { width: "100%" }
 	}, /* @__PURE__ */ X.createElement("canvas", {
-		ref: o,
+		ref: c,
 		role: "img",
 		"aria-label": `Noise curve, ${e[n] === "all" ? "all channels" : e[n]}`,
+		title: o,
 		style: {
-			width: u,
-			height: v,
+			width: d,
+			height: y,
 			display: "block",
 			borderRadius: 4,
-			background: "var(--color-surface-0)",
+			background: Z.ui.tokens.surface0,
 			touchAction: "none",
 			cursor: "crosshair"
 		},
 		onPointerDown: (e) => {
 			if (e.button !== 0) return;
-			let r = y(e);
-			e.currentTarget.setPointerCapture?.(e.pointerId), l.current = {
+			let r = C(e);
+			e.currentTarget.setPointerCapture?.(e.pointerId), u.current = {
 				start: s(t),
 				x: r.x,
 				pick: b(t[n], r.x) - r.y,
 				moved: !1
-			}, p(r);
+			}, m(r);
 		},
 		onPointerMove: (e) => {
-			let t = y(e), r = l.current;
+			let t = C(e), r = u.current;
 			if (!r) {
-				p(t);
+				m(t);
 				return;
 			}
 			let a = s(r.start);
-			a[n] = x(r.start[n], r.x, t.y + r.pick, m), r.moved = !0, i(a), p({
+			a[n] = x(r.start[n], r.x, t.y + r.pick, h), r.moved = !0, i(a), m({
 				x: r.x,
 				y: t.y
 			});
 		},
 		onPointerUp: () => {
-			let e = l.current;
-			l.current = null, e?.moved && a();
+			let e = u.current;
+			u.current = null, e?.moved && a();
 		},
 		onPointerLeave: () => {
-			l.current || p(null);
+			u.current || m(null);
 		},
 		onDoubleClick: () => {
 			let e = s(t);
@@ -606,17 +606,17 @@ function Ie({ curves: t, selected: n, onChange: i, onCommit: a }) {
 var Le = "RAW denoise works on RAW photos only.", Re = "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.", ze = "curveTab", Be = e.map((e, t) => ({
 	value: String(t),
 	label: e
-})), Ve = {
+})), Ve = () => ({
 	fontSize: "10px",
-	color: "var(--color-text-muted)",
+	color: Z.ui.tokens.textMuted,
 	lineHeight: 1.4
-};
+});
 function He() {
 	let { Slider: e } = Z.components, { Toggle: t, SegmentedControl: n, Stack: r } = Z.ui, a = Z.develop.useParamScope(), { isRaw: o, capture: s } = fe(Z), [c, l] = X.useState(() => Z.settings.get(ze, 0)), u = N(a.getParams()), d = (e) => a.setParams(oe(e, s)), f = () => N(a.getParams());
 	return /* @__PURE__ */ X.createElement(r, {
 		gap: 6,
 		style: { padding: "6px 8px 8px" }
-	}, o ? null : /* @__PURE__ */ X.createElement("div", { style: Ve }, Le), /* @__PURE__ */ X.createElement("div", {
+	}, o ? null : /* @__PURE__ */ X.createElement("div", { style: Ve() }, Le), /* @__PURE__ */ X.createElement("div", {
 		"data-testid": "raw-denoise-controls",
 		style: {
 			display: "flex",
@@ -648,7 +648,8 @@ function He() {
 			...f(),
 			curves: e
 		}),
-		onCommit: () => a.commit("RAW denoise curve")
+		onCommit: () => a.commit("RAW denoise curve"),
+		title: Re
 	}), /* @__PURE__ */ X.createElement(e, {
 		label: "Noise threshold",
 		value: u.threshold,
@@ -661,7 +662,7 @@ function He() {
 			threshold: Math.min(A.max, Math.max(A.min, e))
 		}),
 		onCommit: () => a.commit("RAW denoise threshold")
-	}), /* @__PURE__ */ X.createElement("div", { style: Ve }, Re)));
+	})));
 }
 //#endregion
 //#region src/index.tsx
@@ -677,6 +678,7 @@ function Ue(e) {
 			order: 6,
 			width: 268
 		},
+		modules: ["develop"],
 		onReset: De
 	});
 }

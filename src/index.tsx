@@ -21,6 +21,7 @@ export function activate(host: SafelightAPI): void {
     title: "RAW Denoise",
     component: RawDenoisePanel,
     defaultDock: { module: "develop", direction: "right", order: 6, width: 268 },
+    modules: ["develop"],
     onReset: resetAll,
   });
 }

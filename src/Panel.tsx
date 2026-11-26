@@ -17,7 +17,7 @@ export const HINT =
 const TAB_SETTING = "curveTab";
 const TABS = CURVES.map((name, index) => ({ value: String(index), label: name }));
 
-const NOTE: React.CSSProperties = { fontSize: "10px", color: "var(--color-text-muted)", lineHeight: 1.4 };
+const noteStyle = (): React.CSSProperties => ({ fontSize: "10px", color: api.ui.tokens.textMuted, lineHeight: 1.4 });
 
 export function RawDenoisePanel() {
   const { Slider } = api.components;
@@ -32,7 +32,7 @@ export function RawDenoisePanel() {
 
   return (
     <Stack gap={6} style={{ padding: "6px 8px 8px" }}>
-      {isRaw ? null : <div style={NOTE}>{RAW_ONLY}</div>}
+      {isRaw ? null : <div style={noteStyle()}>{RAW_ONLY}</div>}
       <div
         data-testid="raw-denoise-controls"
         style={{ display: "flex", flexDirection: "column", gap: 6, pointerEvents: isRaw ? "auto" : "none", opacity: isRaw ? 1 : 0.5 }}
@@ -59,6 +59,7 @@ export function RawDenoisePanel() {
           selected={tab}
           onChange={(curves: Curves) => write({ ...current(), curves })}
           onCommit={() => scope.commit("RAW denoise curve")}
+          title={HINT}
         />
         <Slider
           label="Noise threshold"
@@ -70,7 +71,6 @@ export function RawDenoisePanel() {
           onChange={(v) => write({ ...current(), threshold: Math.min(THRESHOLD.max, Math.max(THRESHOLD.min, v)) })}
           onCommit={() => scope.commit("RAW denoise threshold")}
         />
-        <div style={NOTE}>{HINT}</div>
       </div>
     </Stack>
   );

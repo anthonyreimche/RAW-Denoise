@@ -9,7 +9,7 @@
 // flips brightness against it, since canvas strokes can't read CSS variables.
 
 import { BANDS, CURVES, NEUTRAL, NODE_X, RADIUS, cloneCurves, graphCurve, pull, wheelRadius, type Curves } from "./model";
-import { React } from "./rt";
+import { React, api } from "./rt";
 
 const PAD = 6;
 /** darktable's DT_IOP_RAWDENOISE_RES. */
@@ -29,6 +29,7 @@ export interface GraphProps {
   selected: number;
   onChange(curves: Curves): void;
   onCommit(): void;
+  title?: string;
 }
 
 interface Pointer {
@@ -148,7 +149,7 @@ function darkSurface(canvas: HTMLCanvasElement): boolean {
   return rgb ? (Number(rgb[0]) + Number(rgb[1]) + Number(rgb[2])) / (3 * 255) < 0.5 : true;
 }
 
-export function Graph({ curves, selected, onChange, onCommit }: GraphProps) {
+export function Graph({ curves, selected, onChange, onCommit, title }: GraphProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
   const dragRef = React.useRef<Drag | null>(null);
@@ -171,13 +172,14 @@ export function Graph({ curves, selected, onChange, onCommit }: GraphProps) {
     return () => ro.disconnect();
   }, []);
 
-  // Themes restyle the root's CSS variables in place; redraw so the ink follows.
-  React.useEffect(() => {
-    const mo = new MutationObserver(() => setThemeEpoch((n) => n + 1));
-    mo.observe(document.documentElement, { attributes: true });
-    mo.observe(document.body, { attributes: true });
-    return () => mo.disconnect();
-  }, []);
+  // The theme writes its CSS variables before it sets the id.
+  React.useEffect(
+    () =>
+      api.stores.useThemeStore.subscribe((state, previous) => {
+        if (state.activeId !== previous.activeId) setThemeEpoch((n) => n + 1);
+      }),
+    [],
+  );
 
   // Native and non-passive, so the wheel doesn't also scroll the dock.
   React.useEffect(() => {
@@ -253,7 +255,8 @@ export function Graph({ curves, selected, onChange, onCommit }: GraphProps) {
         ref={canvasRef}
         role="img"
         aria-label={`Noise curve, ${CURVES[selected] === "all" ? "all channels" : CURVES[selected]}`}
-        style={{ width, height, display: "block", borderRadius: 4, background: "var(--color-surface-0)", touchAction: "none", cursor: "crosshair" }}
+        title={title}
+        style={{ width, height, display: "block", borderRadius: 4, background: api.ui.tokens.surface0, touchAction: "none", cursor: "crosshair" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

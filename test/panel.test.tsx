@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest";
 import { activate, deactivate } from "../src/index";
 import { defaultCurves } from "../src/model";
-import { RAW_ONLY, RawDenoisePanel } from "../src/Panel";
+import { HINT, RAW_ONLY, RawDenoisePanel } from "../src/Panel";
 import { KEY, deriveAll, drawsKey, readParams, sensorKey, thresholdsKey } from "../src/params";
 import { React } from "../src/rt";
 import { FUJI_XTRANS, fakeApi, type FakePhoto } from "./support/fake-api";
@@ -86,5 +86,13 @@ describe("RawDenoisePanel", () => {
     setup({}, { mimeType: "image/jpeg" });
     expect(screen.getByText(RAW_ONLY)).toBeTruthy();
     expect(screen.getByTestId("raw-denoise-controls").style.pointerEvents).toBe("none");
+  });
+});
+
+describe("RawDenoisePanel explanations", () => {
+  it("puts the graph's how-to in its tooltip, not in the panel's text", () => {
+    const { view } = setup();
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(view.container.querySelector("canvas")?.getAttribute("title")).toBe(HINT);
   });
 });

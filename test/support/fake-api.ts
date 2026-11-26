@@ -34,6 +34,7 @@ export interface Rig {
   unregistered: string[];
   develop: UseBoundStore<StoreApi<DevelopFake>>;
   catalog: UseBoundStore<StoreApi<CatalogFake>>;
+  theme: UseBoundStore<StoreApi<{ activeId: string }>>;
   settings: Map<string, unknown>;
   /** The photo's param bag, by qualified key, without defaults. */
   params(): Readonly<Record<string, unknown>>;
@@ -68,6 +69,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     commitEdit: async (label) => void commits.push(label),
   }));
   const catalog = create<CatalogFake>()(() => ({ photos: [{ id: "p1", ...photo }] }));
+  const theme = create<{ activeId: string }>()(() => ({ activeId: "safelight-neutral" }));
 
   function useParamScope(): ParamScope {
     const params = develop((s) => s.paramBag);
@@ -115,13 +117,13 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     },
     unregisterProcessingStage: (id: string) => void unregistered.push(id),
     components: { Slider },
-    ui: { Toggle, SegmentedControl, Stack },
+    ui: { Toggle, SegmentedControl, Stack, tokens: { surface0: "var(--token-surface-0)", textMuted: "var(--token-text-muted)" } },
     develop: { useParamScope },
     settings: {
       get: <T>(key: string, fallback: T): T => (settings.has(key) ? (settings.get(key) as T) : fallback),
       set: (key: string, value: unknown) => void settings.set(key, value),
     },
-    stores: { useDevelopStore: develop, useCatalogStore: catalog },
+    stores: { useDevelopStore: develop, useCatalogStore: catalog, useThemeStore: theme },
   };
 
   return {
@@ -131,6 +133,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     unregistered,
     develop,
     catalog,
+    theme,
     settings,
     params: () => develop.getState().paramBag,
     commits,
