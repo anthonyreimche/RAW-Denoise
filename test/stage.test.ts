@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import manifest from "../safelight.json";
 import { glslLiteral, inlineGlsl, passGlsl } from "../src/glsl";
 import { BANDS, CAMERA_FROM_WORKING, COLOURS, CURVES, WORKING_FROM_CAMERA } from "../src/model";
-import { COLOUR_STAGE_IDS, DRAWS, PARAMS_STAGE_ID, STAGE_IDS } from "../src/params";
+import { COLOUR_STAGE_IDS, DRAWS, KEY, PARAMS_STAGE_ID, STAGE_IDS, defaultParams, derivedPatch, drawsKey, editPatch } from "../src/params";
 import { PRIORITY, allStages, colourStage, paramsStage } from "../src/stage";
 import { passFetches } from "./fetch-budget";
 
@@ -37,6 +37,17 @@ describe("stages", () => {
     for (const colour of COLOURS) expect(colourStage(colour).reads).toBe("current");
   });
 
+  it("run on a crop of the photo, five draws reaching as far as the coarsest Bayer level", () => {
+    for (const colour of COLOURS) {
+      const stage = colourStage(colour);
+      expect(stage.windowSafe).toBe(true);
+      const reach = stage.passes?.[0].reach;
+      expect(typeof reach).toBe("number");
+      // The five levels' taps sit 2, 4, 8, 16 and 32 pixels out on a Bayer sensor.
+      expect((reach as number) * DRAWS).toBeGreaterThanOrEqual(2 + 4 + 8 + 16 + 32);
+    }
+  });
+
   it("are idle by default: no draws, zero thresholds, off", () => {
     for (const colour of COLOURS) {
       const s = colourStage(colour);
@@ -46,6 +57,18 @@ describe("stages", () => {
     }
     expect(paramsStage().uniforms.find((u) => u.key === "on")?.default).toBe(0);
     expect(paramsStage().uniforms.find((u) => u.key === "curves")?.default).toHaveLength(CURVES.length * BANDS);
+  });
+
+  it("declare dormantWhen at the values an untouched edit writes", () => {
+    const derived = derivedPatch(defaultParams());
+    for (const colour of COLOURS) {
+      const s = colourStage(colour);
+      expect(s.dormantWhen).toEqual({ draws: 0 });
+      expect(derived[drawsKey(colour)]).toBe(s.dormantWhen?.draws);
+      expect(s.uniforms.find((u) => u.key === "draws")?.default).toBe(s.dormantWhen?.draws);
+    }
+    expect(paramsStage().dormantWhen).toEqual({ on: 0 });
+    expect(editPatch(defaultParams())[KEY.on]).toBe(paramsStage().dormantWhen?.on);
   });
 
   it("each denoise their own camera channel", () => {

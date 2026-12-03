@@ -5,11 +5,20 @@
 // The photo's edit is the develop store's param bag, so the panel's scope and
 // the controller see the same values. Core's Slider is a stub that keeps the
 // props it was last drawn with; the UI kit's Toggle and SegmentedControl are
-// plain buttons a test can click.
+// plain buttons a test can click, disabled as the kit's are.
 
 import * as React from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
-import type { PanelContribution, ParamScope, ProcessingStageContribution, SafelightAPI, SliderProps, ToggleProps, SegmentedControlProps } from "../../src/safelight";
+import type {
+  PanelContribution,
+  ParamScope,
+  ProcessingStageContribution,
+  ResolvedTokens,
+  SafelightAPI,
+  SegmentedControlProps,
+  SliderProps,
+  ToggleProps,
+} from "../../src/safelight";
 
 interface DevelopFake {
   photoId: string | null;
@@ -34,7 +43,8 @@ export interface Rig {
   unregistered: string[];
   develop: UseBoundStore<StoreApi<DevelopFake>>;
   catalog: UseBoundStore<StoreApi<CatalogFake>>;
-  theme: UseBoundStore<StoreApi<{ activeId: string }>>;
+  /** The tokens useResolvedTokens hands out; setting them re-renders whoever reads them, as a theme change does. */
+  resolved: UseBoundStore<StoreApi<ResolvedTokens>>;
   settings: Map<string, unknown>;
   /** The photo's param bag, by qualified key, without defaults. */
   params(): Readonly<Record<string, unknown>>;
@@ -46,6 +56,44 @@ export interface Rig {
 
 export const NIKON_RAW: FakePhoto = { mimeType: "image/x-nikon-nef", exif: { cameraMake: "NIKON CORPORATION", cameraModel: "NIKON D3100" } };
 export const FUJI_XTRANS: FakePhoto = { mimeType: "image/x-fuji-raf", exif: { cameraMake: "FUJIFILM", cameraModel: "X-T3" } };
+
+/** Resolved tokens of a dark theme, as core computes them for a canvas. */
+export const RESOLVED_TOKENS: ResolvedTokens = {
+  surface0: "rgb(82, 82, 82)",
+  surface1: "rgb(32, 32, 32)",
+  surface2: "rgb(40, 40, 40)",
+  surface3: "rgb(48, 48, 48)",
+  surface4: "rgb(56, 56, 56)",
+  border: "rgb(59, 59, 59)",
+  borderSubtle: "rgb(74, 74, 74)",
+  textPrimary: "rgb(244, 244, 244)",
+  textSecondary: "rgb(208, 208, 208)",
+  textMuted: "rgb(156, 156, 156)",
+  accent: "rgb(46, 46, 46)",
+  accentHover: "rgb(60, 60, 60)",
+  sliderFill: "rgb(120, 120, 120)",
+  rating: "rgb(243, 156, 18)",
+  labelRed: "rgb(231, 76, 60)",
+  labelYellow: "rgb(243, 156, 18)",
+  labelGreen: "rgb(46, 204, 113)",
+  labelBlue: "rgb(52, 152, 219)",
+  labelPurple: "rgb(155, 89, 182)",
+  white: "rgb(255, 255, 255)",
+  fontMono: "monospace",
+  fontCode: "monospace",
+  text2xs: "9px",
+  textXs: "10px",
+  textSm: "11px",
+  headingCase: "none",
+  headingTracking: "normal",
+  shadowMenu: "none",
+  shadowOverlay: "none",
+  scrim: "rgba(0, 0, 0, 0.5)",
+  warning: "rgb(243, 156, 18)",
+  danger: "rgb(231, 76, 60)",
+  rowSelected: "rgba(46, 46, 46, 0.2)",
+  fontFamily: "Inter, sans-serif",
+};
 
 export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto = NIKON_RAW): Rig {
   const panels: PanelContribution[] = [];
@@ -69,7 +117,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     commitEdit: async (label) => void commits.push(label),
   }));
   const catalog = create<CatalogFake>()(() => ({ photos: [{ id: "p1", ...photo }] }));
-  const theme = create<{ activeId: string }>()(() => ({ activeId: "safelight-neutral" }));
+  const resolved = create<ResolvedTokens>()(() => ({ ...RESOLVED_TOKENS }));
 
   function useParamScope(): ParamScope {
     const params = develop((s) => s.paramBag);
@@ -89,7 +137,11 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
   }
 
   function Toggle(props: ToggleProps) {
-    return React.createElement("button", { role: "switch", "aria-checked": props.checked, onClick: () => props.onChange(!props.checked) }, props.label);
+    return React.createElement(
+      "button",
+      { role: "switch", "aria-checked": props.checked, disabled: props.disabled, title: props.title, onClick: () => props.onChange(!props.checked) },
+      props.label,
+    );
   }
 
   function SegmentedControl(props: SegmentedControlProps) {
@@ -97,7 +149,11 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
       "div",
       { role: "tablist" },
       props.options.map((o) =>
-        React.createElement("button", { key: o.value, role: "tab", "aria-selected": o.value === props.value, onClick: () => props.onChange(o.value) }, o.label),
+        React.createElement(
+          "button",
+          { key: o.value, role: "tab", "aria-selected": o.value === props.value, disabled: props.disabled, onClick: () => props.onChange(o.value) },
+          o.label,
+        ),
       ),
     );
   }
@@ -117,13 +173,21 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     },
     unregisterProcessingStage: (id: string) => void unregistered.push(id),
     components: { Slider },
-    ui: { Toggle, SegmentedControl, Stack, tokens: { surface0: "var(--token-surface-0)", textMuted: "var(--token-text-muted)" } },
+    ui: {
+      Toggle,
+      SegmentedControl,
+      Stack,
+      tokens: { surface0: "var(--token-surface-0)" },
+      useResolvedTokens: () => resolved((s) => s),
+      resolveTokens: () => resolved.getState(),
+    },
+    cursors: { labels: {}, resolve: (token: string) => (token === "crosshair" ? "cell" : token) },
     develop: { useParamScope },
     settings: {
       get: <T>(key: string, fallback: T): T => (settings.has(key) ? (settings.get(key) as T) : fallback),
       set: (key: string, value: unknown) => void settings.set(key, value),
     },
-    stores: { useDevelopStore: develop, useCatalogStore: catalog, useThemeStore: theme },
+    stores: { useDevelopStore: develop, useCatalogStore: catalog },
   };
 
   return {
@@ -133,7 +197,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     unregistered,
     develop,
     catalog,
-    theme,
+    resolved,
     settings,
     params: () => develop.getState().paramBag,
     commits,

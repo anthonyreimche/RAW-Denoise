@@ -27,6 +27,10 @@ export const sensorKey = (colour: Colour): string => `${COLOUR_STAGE_IDS[colour]
 /** The slider covers darktable's soft range; typing reaches its hard maximum. */
 export const THRESHOLD = { min: 0, max: 1, sliderMax: 0.1, step: 0.001 } as const;
 
+/** The slider prints its value raw, so the panel shows the threshold on its
+ *  step; toFixed drops float artifacts such as 0.012000000000000002. */
+export const snapThreshold = (v: number): number => Number((Math.round(v / THRESHOLD.step) * THRESHOLD.step).toFixed(3));
+
 /** One draw per wavelet level. */
 export const DRAWS = BANDS;
 

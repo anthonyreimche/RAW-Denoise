@@ -48,10 +48,10 @@ var h = {
 	sensor: "bayer",
 	gain: 1
 };
-function ee(e) {
+function g(e) {
 	return typeof e == "number" && Number.isFinite(e) ? 2 ** -e : 1;
 }
-var g = {
+var _ = {
 	A: .5323,
 	B: 1.2015,
 	C: .0293,
@@ -59,7 +59,7 @@ var g = {
 	E: 1.9616,
 	F: .2281,
 	G: +.051500000000000073.toFixed(4)
-}, _ = [
+}, v = [
 	[
 		1.6638,
 		-.5403,
@@ -76,7 +76,7 @@ var g = {
 		1.427
 	]
 ];
-function v(e) {
+function y(e) {
 	let [[t, n, r], [i, a, o], [s, c, l]] = e, u = a * l - o * c, d = o * s - i * l, f = i * c - a * s, p = 1 / (t * u + n * d + r * f);
 	return [
 		[
@@ -96,8 +96,8 @@ function v(e) {
 		]
 	];
 }
-var y = v(_);
-function b(e, t) {
+var b = y(v);
+function x(e, t) {
 	let r = [
 		n[3] - 1,
 		...n,
@@ -111,37 +111,37 @@ function b(e, t) {
 	let c = r[s + 1] - r[s], l = (t - r[s]) / c, u = l * l, d = u * l, f = (2 * d - 3 * u + 1) * i[s] + (d - 2 * u + l) * c * o[s] + (-2 * d + 3 * u) * i[s + 1] + (d - u) * c * o[s + 1];
 	return Math.min(1, Math.max(0, f));
 }
-function x(e, t, r, i) {
+function S(e, t, r, i) {
 	return e.map((e, a) => {
 		let o = Math.exp(-((t - n[a]) ** 2) / (i * i));
 		return Math.min(1, Math.max(0, (1 - o) * e + o * r));
 	});
 }
-var S = {
+var C = {
 	initial: 1 / 10,
 	min: .2 / 5,
 	max: 1
 };
-function te(e, t) {
-	return Math.min(S.max, Math.max(S.min, e * (1 + .1 * t)));
+function ee(e, t) {
+	return Math.min(C.max, Math.max(C.min, e * (1 + .1 * t)));
 }
 //#endregion
 //#region src/params.ts
-var C = "raw-denoise", w = `${C}.params`, T = [
-	`${C}.red`,
-	`${C}.green`,
-	`${C}.blue`
-], ne = [w, ...T], E = {
-	on: `${w}.on`,
-	threshold: `${w}.threshold`,
-	curves: `${w}.curves`
-}, D = (e) => `${T[e]}.thresholds`, O = (e) => `${T[e]}.draws`, k = (e) => `${T[e]}.sensor`, A = {
+var w = "raw-denoise", T = `${w}.params`, E = [
+	`${w}.red`,
+	`${w}.green`,
+	`${w}.blue`
+], te = [T, ...E], D = {
+	on: `${T}.on`,
+	threshold: `${T}.threshold`,
+	curves: `${T}.curves`
+}, ne = (e) => `${E[e]}.thresholds`, re = (e) => `${E[e]}.draws`, O = (e) => `${E[e]}.sensor`, k = {
 	min: 0,
 	max: 1,
 	sliderMax: .1,
 	step: .001
-}, j = 5;
-function re() {
+}, ie = (e) => Number((Math.round(e / k.step) * k.step).toFixed(3)), A = 5;
+function j() {
 	return {
 		on: !1,
 		threshold: i,
@@ -149,7 +149,7 @@ function re() {
 	};
 }
 var M = (e) => typeof e == "number" && Number.isFinite(e);
-function ie(t) {
+function ae(t) {
 	let n = o();
 	return !Array.isArray(t) || t.length !== e.length * 5 ? n : n.map((e, n) => e.map((e, r) => {
 		let i = t[n * 5 + r];
@@ -157,79 +157,79 @@ function ie(t) {
 	}));
 }
 function N(e) {
-	let t = re(), n = e[E.on], r = e[E.threshold];
+	let t = j(), n = e[D.on], r = e[D.threshold];
 	return {
 		on: M(n) ? n > .5 : t.on,
-		threshold: M(r) ? Math.min(A.max, Math.max(A.min, r)) : t.threshold,
-		curves: ie(e[E.curves])
+		threshold: M(r) ? Math.min(k.max, Math.max(k.min, r)) : t.threshold,
+		curves: ae(e[D.curves])
 	};
 }
-function ae(e) {
+function oe(e) {
 	return {
-		[E.on]: +!!e.on,
-		[E.threshold]: e.threshold,
-		[E.curves]: e.curves.flat()
+		[D.on]: +!!e.on,
+		[D.threshold]: e.threshold,
+		[D.curves]: e.curves.flat()
 	};
 }
 function P(e, n = h) {
 	let r = {}, i = d(e.on, e.threshold);
 	for (let a of t) {
 		let t = Math.sqrt(n.gain);
-		r[D(a)] = i ? u(e.threshold, e.curves, a).map((e) => e * t) : [
+		r[ne(a)] = i ? u(e.threshold, e.curves, a).map((e) => e * t) : [
 			0,
 			0,
 			0,
 			0,
 			0
-		], r[O(a)] = i ? j : 0, r[k(a)] = i && n.sensor !== "bayer" ? f[n.sensor] : void 0;
+		], r[re(a)] = i ? A : 0, r[O(a)] = i && n.sensor !== "bayer" ? f[n.sensor] : void 0;
 	}
 	return r;
 }
-function oe(e, t = h) {
+function se(e, t = h) {
 	return {
-		...ae(e),
+		...oe(e),
 		...P(e, t)
 	};
 }
-var se = (e, t) => Array.isArray(e) && Array.isArray(t) ? e.length === t.length && e.every((e, n) => e === t[n]) : e === t;
-function ce(e, t = h) {
-	let n = P(N(e), t), r = P(re()), i = {};
-	for (let [t, a] of Object.entries(n)) se(t in e ? e[t] : r[t], a) || (i[t] = a);
+var ce = (e, t) => Array.isArray(e) && Array.isArray(t) ? e.length === t.length && e.every((e, n) => e === t[n]) : e === t;
+function le(e, t = h) {
+	let n = P(N(e), t), r = P(j()), i = {};
+	for (let [t, a] of Object.entries(n)) ce(t in e ? e[t] : r[t], a) || (i[t] = a);
 	return Object.keys(i).length > 0 ? i : null;
 }
-function le() {
+function ue() {
 	let e = {
-		[E.on]: void 0,
-		[E.threshold]: void 0,
-		[E.curves]: void 0
+		[D.on]: void 0,
+		[D.threshold]: void 0,
+		[D.curves]: void 0
 	};
-	for (let n of t) e[D(n)] = void 0, e[O(n)] = void 0, e[k(n)] = void 0;
+	for (let n of t) e[ne(n)] = void 0, e[re(n)] = void 0, e[O(n)] = void 0;
 	return e;
 }
-function ue(e) {
+function de(e) {
 	return typeof e == "string" && e.startsWith("image/x-");
 }
 //#endregion
 //#region src/photo.ts
 function F(e) {
 	return {
-		isRaw: ue(e?.mimeType),
+		isRaw: de(e?.mimeType),
 		capture: {
 			sensor: m(e?.exif?.cameraMake, e?.exif?.cameraModel),
-			gain: ee(e?.exif?.rawExposureBias)
+			gain: g(e?.exif?.rawExposureBias)
 		}
 	};
 }
-function de(e, t) {
+function fe(e, t) {
 	return t ? e.stores.useCatalogStore.getState().photos.find((e) => e.id === t) : void 0;
 }
-function fe(e) {
+function pe(e) {
 	let t = e.stores.useDevelopStore((e) => e.photoId);
 	return F(e.stores.useCatalogStore((e) => t ? e.photos.find((e) => e.id === t) : void 0));
 }
 //#endregion
 //#region src/glsl.ts
-function pe(e) {
+function me(e) {
 	let t = e.toPrecision(10);
 	if (/e/i.test(t)) {
 		let [e, n] = t.split(/e/i);
@@ -237,7 +237,7 @@ function pe(e) {
 	}
 	return t.includes(".") ? t : `${t}.0`;
 }
-var I = pe, { A: L, B: R, C: z, D: B, E: V, F: H, G: U } = g, me = -1e4, he = "< -1000.0", W = (e) => `vec3(${e.map(I).join(", ")})`, G = (e) => W(y[e]), ge = (e) => W(_.map((t) => t[e])), K = `
+var I = me, { A: L, B: R, C: z, D: B, E: V, F: H, G: U } = _, he = -1e4, ge = "< -1000.0", W = (e) => `vec3(${e.map(I).join(", ")})`, G = (e) => W(b[e]), _e = (e) => W(v.map((t) => t[e])), K = `
 float rdLift(float x) { return sign(x) * sqrt(abs(x)); }
 float rdLower(float y) { return sign(y) * y * y; }
 float rdBase(float x) {
@@ -262,7 +262,7 @@ float rdUnbase(float y) {
 float rdLinear(float v) { return uApplyBaseCurve ? rdUnbase(v) : v; }
 vec3 rdLinear3(vec3 v) { return vec3(rdLinear(v.r), rdLinear(v.g), rdLinear(v.b)); }
 vec3 rdBase3(vec3 v) { return vec3(rdBase(v.r), rdBase(v.g), rdBase(v.b)); }
-`, _e = `${K}
+`, ve = `${K}
 float rdReflect(float p, float offset, float stride, float n, bool subImages) {
   bool sub = subImages && stride > 1.5 && abs(stride - 2.0 * floor(stride * 0.5 + 0.5)) < 1e-4;
   float first = sub ? mod(p, 2.0) : 0.0;
@@ -273,7 +273,7 @@ float rdReflect(float p, float offset, float stride, float n, bool subImages) {
   return q;
 }
 `;
-function ve(e) {
+function ye(e) {
 	return `
 {
   if (!uSrcLinear) {
@@ -306,27 +306,27 @@ function ve(e) {
     float hat = acc / 16.0;
     float th = thresholds[uPassIndex];
     removed += fade * clamp(centre - hat, -th, th);
-    c = vec3(hat, removed, ${I(me)});
+    c = vec3(hat, removed, ${I(he)});
   }
 }`;
 }
-function ye(e) {
+function be(e) {
 	return `
-if (stageResult.z ${he} && stageResult.y != 0.0) {
+if (stageResult.z ${ge} && stageResult.y != 0.0) {
   vec3 x = rdLinear3(lin);
   float camera = dot(${G(e)}, x);
-  vec3 denoised = x + (rdLower(rdLift(camera) - stageResult.y) - camera) * ${ge(e)};
+  vec3 denoised = x + (rdLower(rdLift(camera) - stageResult.y) - camera) * ${_e(e)};
   lin += uApplyBaseCurve ? rdBase3(denoised) - rdBase3(x) : denoised - x;
 }`;
 }
-var be = "\n{\n  lin = lin;\n}", xe = [
+var xe = "\n{\n  lin = lin;\n}", Se = Math.ceil(f.bayer * 31 / A), Ce = [
 	"red",
 	"green",
 	"blue"
 ];
-function Se() {
+function we() {
 	return {
-		id: w,
+		id: T,
 		name: "RAW Denoise",
 		phase: "decode",
 		priority: 5,
@@ -354,11 +354,12 @@ function Se() {
 				default: Array.from({ length: e.length * 5 }, () => r)
 			}
 		],
-		glsl: be,
+		glsl: xe,
+		dormantWhen: { on: 0 },
 		presetScope: "global"
 	};
 }
-function Ce(e) {
+function Te(e) {
 	let t = {
 		key: "thresholds",
 		glslType: "float",
@@ -380,44 +381,47 @@ function Ce(e) {
 		default: f.bayer
 	};
 	return {
-		id: T[e],
-		name: `RAW Denoise ${xe[e]}`,
+		id: E[e],
+		name: `RAW Denoise ${Ce[e]}`,
 		phase: "decode",
 		priority: 5 + .1 * (e + 1),
 		reads: "current",
+		windowSafe: !0,
 		uniforms: [
 			t,
 			n,
 			r
 		],
 		passes: [{
-			glsl: ve(e),
-			helpers: _e,
+			glsl: ye(e),
+			helpers: ve,
 			uniforms: [t, r],
 			iterations: {
 				key: "draws",
-				max: j
-			}
+				max: A
+			},
+			reach: Se
 		}],
-		glsl: ye(e),
+		glsl: be(e),
 		helpers: K,
+		dormantWhen: { draws: 0 },
 		presetScope: "global"
 	};
 }
-function we() {
-	return [Se(), ...t.map(Ce)];
+function Ee() {
+	return [we(), ...t.map(Te)];
 }
 //#endregion
 //#region src/controller.ts
 var q = null, J = [];
 function Y() {
 	if (!q) return;
-	let e = q.stores.useDevelopStore.getState(), t = ce(e.paramBag, F(de(q, e.photoId)).capture);
+	let e = q.stores.useDevelopStore.getState(), t = le(e.paramBag, F(fe(q, e.photoId)).capture);
 	t && e.setDynParams(t);
 }
-function Te(e) {
+function De(e) {
 	q = e;
-	for (let t of we()) e.registerProcessingStage(t);
+	for (let t of Ee()) e.registerProcessingStage(t);
 	let t = e.stores.useDevelopStore, n = (e) => {
 		let n = t.getState().photoId;
 		return n ? e.find((e) => e.id === n) : void 0;
@@ -428,30 +432,25 @@ function Te(e) {
 		e.photos !== t.photos && n(e.photos) !== n(t.photos) && Y();
 	})], Y();
 }
-function Ee() {
+function Oe() {
 	for (let e of J) e();
-	if (J = [], q) for (let e of ne) q.unregisterProcessingStage(e);
+	if (J = [], q) for (let e of te) q.unregisterProcessingStage(e);
 	q = null;
 }
-function De() {
+function ke() {
 	if (!q) return;
 	let e = q.stores.useDevelopStore.getState();
-	e.setDynParams(le()), e.commitEdit("RAW denoise reset");
+	e.setDynParams(ue()), e.commitEdit("RAW denoise reset");
 }
 //#endregion
 //#region src/rt.ts
 var X, Z;
-function Oe(e) {
+function Ae(e) {
 	Z = e, X = e.react;
 }
 //#endregion
 //#region src/Graph.tsx
-var Q = 6, ke = 64, Ae = [
-	[
-		.7,
-		.7,
-		.7
-	],
+var Q = 6, je = 64, Me = [
 	[
 		.7,
 		.1,
@@ -467,135 +466,151 @@ var Q = 6, ke = 64, Ae = [
 		.1,
 		.7
 	]
-], je = (e) => Math.min(1, Math.max(0, e));
-function Me(e, t, n) {
-	let r = n ? 1 : .6;
-	return `rgba(${Math.round(e[0] * 255 * r)},${Math.round(e[1] * 255 * r)},${Math.round(e[2] * 255 * r)},${t})`;
+], Ne = .45;
+function Pe(e) {
+	let t = e.match(/\d+(?:\.\d+)?/g);
+	return t !== null && t.length >= 3 && (Number(t[0]) + Number(t[1]) + Number(t[2])) / 765 >= .5;
 }
-function Ne(e, t, n, r) {
-	for (let i = 0; i < ke; i++) {
-		let a = i / 63, o = n(a), s = r(b(t, a));
+function Fe(e) {
+	let t = Pe(e) ? .6 : 1;
+	return Me.map((e) => `rgb(${e.map((e) => Math.round(e * 255 * t)).join(",")})`);
+}
+var Ie = (e) => ({
+	fg: e.textPrimary,
+	all: e.textSecondary,
+	channels: Fe(e.surface0),
+	family: e.fontFamily,
+	minSize: Number.parseFloat(e.textXs) || 9
+}), Le = (e) => Math.min(1, Math.max(0, e));
+function Re(e, t) {
+	return e === 0 ? t.all : t.channels[e - 1];
+}
+function ze(e, t, n, r) {
+	for (let i = 0; i < je; i++) {
+		let a = i / 63, o = n(a), s = r(x(t, a));
 		i === 0 ? e.moveTo(o, s) : e.lineTo(o, s);
 	}
 }
-function Pe(t, r, i, a, o, s, c, l) {
-	let u = l ? "224,224,224" : "43,43,43", d = r - 12, f = i - 12, p = (e) => Q + e * d, m = (e) => Q + (1 - e) * f;
-	t.clearRect(0, 0, r, i), t.lineWidth = 1, t.strokeStyle = `rgba(${u},0.8)`, t.strokeRect(Q, Q, d, f), t.strokeStyle = `rgba(${u},0.2)`;
-	for (let e = 1; e < 8; e++) t.beginPath(), t.moveTo(p(e / 8), Q), t.lineTo(p(e / 8), Q + f), t.moveTo(Q, Q + e / 8 * f), t.lineTo(Q + d, Q + e / 8 * f), t.stroke();
-	let h = a[o];
+function Be(t, r, i, a, o, s, c, l) {
+	let u = r - 12, d = i - 12, f = (e) => Q + e * u, p = (e) => Q + (1 - e) * d;
+	t.clearRect(0, 0, r, i), t.lineWidth = 1, t.strokeStyle = l.fg, t.globalAlpha = .8, t.strokeRect(Q, Q, u, d), t.globalAlpha = .2;
+	for (let e = 1; e < 8; e++) t.beginPath(), t.moveTo(f(e / 8), Q), t.lineTo(f(e / 8), Q + d), t.moveTo(Q, Q + e / 8 * d), t.lineTo(Q + u, Q + e / 8 * d), t.stroke();
+	let m = a[o];
 	if (s) {
-		let e = x(h, s.x, 1, c), n = x(h, s.x, 0, c);
-		t.beginPath(), Ne(t, e, p, m);
+		let e = S(m, s.x, 1, c), n = S(m, s.x, 0, c);
+		t.beginPath(), ze(t, e, f, p);
 		for (let e = 63; e >= 0; e--) {
 			let r = e / 63;
-			t.lineTo(p(r), m(b(n, r)));
+			t.lineTo(f(r), p(x(n, r)));
 		}
-		t.closePath(), t.fillStyle = `rgba(${u},0.15)`, t.fill();
+		t.closePath(), t.fillStyle = l.fg, t.globalAlpha = .15, t.fill();
 	}
 	t.lineWidth = 2;
 	for (let n = 0; n < e.length; n++) {
 		let r = (o + n + 1) % e.length;
-		t.beginPath(), Ne(t, a[r], p, m), t.strokeStyle = Me(Ae[r], r === o ? 1 : .3, l), t.stroke();
+		t.beginPath(), ze(t, a[r], f, p), t.strokeStyle = Re(r, l), t.globalAlpha = r === o ? 1 : .3, t.stroke();
 	}
-	t.lineWidth = 1, t.strokeStyle = `rgba(${u},0.9)`;
-	for (let e = 0; e < 5; e++) t.beginPath(), t.arc(p(n[e]), m(h[e]), 3, 0, 2 * Math.PI), t.stroke();
-	s && (t.beginPath(), t.arc(p(s.x), m(b(h, s.x)), c * d, 0, 2 * Math.PI), t.strokeStyle = l ? "rgba(230,230,230,0.5)" : "rgba(0,0,0,0.45)", t.stroke()), t.fillStyle = `rgba(${u},0.75)`, t.font = `bold ${Math.max(9, Math.round(.08 * f))}px sans-serif`, t.textAlign = "center", t.textBaseline = "middle";
-	for (let [e, n] of [["coarse", Q + .04 * d], ["fine", Q + .96 * d]]) t.save(), t.translate(n, Q + f / 2), t.rotate(-Math.PI / 2), t.fillText(e, 0, 0), t.restore();
-	t.fillText("smooth", Q + d / 2, Q + .08 * f), t.fillText("noisy", Q + d / 2, Q + .92 * f);
+	t.lineWidth = 1, t.strokeStyle = l.fg, t.globalAlpha = .9;
+	for (let e = 0; e < 5; e++) t.beginPath(), t.arc(f(n[e]), p(m[e]), 3, 0, 2 * Math.PI), t.stroke();
+	s && (t.beginPath(), t.arc(f(s.x), p(x(m, s.x)), c * u, 0, 2 * Math.PI), t.globalAlpha = .5, t.stroke()), t.fillStyle = l.fg, t.globalAlpha = .75, t.font = `bold ${Math.max(l.minSize, Math.round(.08 * d))}px ${l.family}`, t.textAlign = "center", t.textBaseline = "middle";
+	for (let [e, n] of [["coarse", Q + .04 * u], ["fine", Q + .96 * u]]) t.save(), t.translate(n, Q + d / 2), t.rotate(-Math.PI / 2), t.fillText(e, 0, 0), t.restore();
+	t.fillText("smooth", Q + u / 2, Q + .08 * d), t.fillText("noisy", Q + u / 2, Q + .92 * d), t.globalAlpha = 1;
 }
-function Fe(e) {
-	let t = getComputedStyle(e).backgroundColor.match(/\d+(?:\.\d+)?/g);
-	return !t || (Number(t[0]) + Number(t[1]) + Number(t[2])) / 765 < .5;
-}
-function Ie({ curves: t, selected: n, onChange: i, onCommit: a, title: o }) {
-	let c = X.useRef(null), l = X.useRef(null), u = X.useRef(null), [d, f] = X.useState(240), [p, m] = X.useState(null), [h, ee] = X.useState(S.initial), [g, _] = X.useState(0), v = X.useRef(h);
-	v.current = h;
-	let y = Math.round(d * .6);
+function Ve({ curves: t, selected: n, onChange: i, onCommit: a, title: o, disabled: c = !1 }) {
+	let l = X.useRef(null), u = X.useRef(null), d = X.useRef(null), [f, p] = X.useState(240), [m, h] = X.useState(null), [g, _] = X.useState(C.initial), v = Z.ui.useResolvedTokens(), y = X.useRef(g);
+	y.current = g;
+	let b = X.useRef(c);
+	b.current = c;
+	let w = Math.round(f * .6);
 	X.useEffect(() => {
-		let e = l.current;
+		let e = u.current;
 		if (!e || typeof ResizeObserver > "u") return;
 		let t = new ResizeObserver((e) => {
 			let t = e[0].contentRect.width;
-			t > 0 && f(Math.round(t));
+			t > 0 && p(Math.round(t));
 		});
 		return t.observe(e), () => t.disconnect();
-	}, []), X.useEffect(() => Z.stores.useThemeStore.subscribe((e, t) => {
-		e.activeId !== t.activeId && _((e) => e + 1);
-	}), []), X.useEffect(() => {
-		let e = c.current;
+	}, []), X.useEffect(() => {
+		c && (d.current = null, h(null));
+	}, [c]), X.useEffect(() => {
+		let e = l.current;
 		if (!e) return;
 		let t = (e) => {
-			e.preventDefault(), ee(te(v.current, Math.sign(e.deltaY)));
+			b.current || (e.preventDefault(), _(ee(y.current, Math.sign(e.deltaY))));
 		};
 		return e.addEventListener("wheel", t, { passive: !1 }), () => e.removeEventListener("wheel", t);
 	}, []), X.useEffect(() => {
-		let e = c.current, r = e?.getContext("2d");
+		let e = l.current, r = e?.getContext("2d");
 		if (!e || !r) return;
 		let i = window.devicePixelRatio || 1;
-		e.width = d * i, e.height = y * i, r.setTransform(i, 0, 0, i, 0, 0), Pe(r, d, y, t, n, p, h, Fe(e));
+		e.width = f * i, e.height = w * i, r.setTransform(i, 0, 0, i, 0, 0), Be(r, f, w, t, n, m, g, Ie(v));
 	}, [
 		t,
 		n,
-		p,
-		h,
-		d,
-		y,
-		g
+		m,
+		g,
+		f,
+		w,
+		v
 	]);
-	let C = (e) => {
-		let t = e.currentTarget.getBoundingClientRect(), n = t.width > 0 ? d / t.width : 1, r = t.height > 0 ? y / t.height : 1;
+	let T = (e) => {
+		let t = e.currentTarget.getBoundingClientRect(), n = t.width > 0 ? f / t.width : 1, r = t.height > 0 ? w / t.height : 1;
 		return {
-			x: je(((e.clientX - t.left) * n - Q) / (d - 12)),
-			y: je(1 - ((e.clientY - t.top) * r - Q) / (y - 12))
+			x: Le(((e.clientX - t.left) * n - Q) / (f - 12)),
+			y: Le(1 - ((e.clientY - t.top) * r - Q) / (w - 12))
 		};
 	};
 	return /* @__PURE__ */ X.createElement("div", {
-		ref: l,
+		ref: u,
 		style: { width: "100%" }
 	}, /* @__PURE__ */ X.createElement("canvas", {
-		ref: c,
+		ref: l,
 		role: "img",
 		"aria-label": `Noise curve, ${e[n] === "all" ? "all channels" : e[n]}`,
-		title: o,
+		"aria-disabled": c,
+		title: c ? void 0 : o,
 		style: {
-			width: d,
-			height: y,
+			width: f,
+			height: w,
 			display: "block",
 			borderRadius: 4,
 			background: Z.ui.tokens.surface0,
 			touchAction: "none",
-			cursor: "crosshair"
+			cursor: Z.cursors.resolve(c ? "default" : "crosshair"),
+			opacity: c ? Ne : 1
 		},
 		onPointerDown: (e) => {
-			if (e.button !== 0) return;
-			let r = C(e);
-			e.currentTarget.setPointerCapture?.(e.pointerId), u.current = {
+			if (c || e.button !== 0) return;
+			let r = T(e);
+			e.currentTarget.setPointerCapture?.(e.pointerId), d.current = {
 				start: s(t),
 				x: r.x,
-				pick: b(t[n], r.x) - r.y,
+				pick: x(t[n], r.x) - r.y,
 				moved: !1
-			}, m(r);
+			}, h(r);
 		},
 		onPointerMove: (e) => {
-			let t = C(e), r = u.current;
+			if (c) return;
+			let t = T(e), r = d.current;
 			if (!r) {
-				m(t);
+				h(t);
 				return;
 			}
 			let a = s(r.start);
-			a[n] = x(r.start[n], r.x, t.y + r.pick, h), r.moved = !0, i(a), m({
+			a[n] = S(r.start[n], r.x, t.y + r.pick, g), r.moved = !0, i(a), h({
 				x: r.x,
 				y: t.y
 			});
 		},
 		onPointerUp: () => {
-			let e = u.current;
-			u.current = null, e?.moved && a();
+			let e = d.current;
+			d.current = null, e?.moved && a();
 		},
 		onPointerLeave: () => {
-			u.current || m(null);
+			d.current || h(null);
 		},
 		onDoubleClick: () => {
+			if (c) return;
 			let e = s(t);
 			e[n] = Array.from({ length: 5 }, () => r), i(e), a();
 		}
@@ -603,30 +618,21 @@ function Ie({ curves: t, selected: n, onChange: i, onCommit: a, title: o }) {
 }
 //#endregion
 //#region src/Panel.tsx
-var Le = "RAW denoise works on RAW photos only.", Re = "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.", ze = "curveTab", Be = e.map((e, t) => ({
+var He = "RAW denoise works on RAW photos only.", Ue = "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.", We = "curveTab", Ge = e.map((e, t) => ({
 	value: String(t),
-	label: e
-})), Ve = () => ({
-	fontSize: "10px",
-	color: Z.ui.tokens.textMuted,
-	lineHeight: 1.4
-});
-function He() {
-	let { Slider: e } = Z.components, { Toggle: t, SegmentedControl: n, Stack: r } = Z.ui, a = Z.develop.useParamScope(), { isRaw: o, capture: s } = fe(Z), [c, l] = X.useState(() => Z.settings.get(ze, 0)), u = N(a.getParams()), d = (e) => a.setParams(oe(e, s)), f = () => N(a.getParams());
+	label: e === "all" ? "All" : e
+}));
+function Ke() {
+	let { Slider: e } = Z.components, { Toggle: t, SegmentedControl: n, Stack: r } = Z.ui, a = Z.develop.useParamScope(), { isRaw: o, capture: s } = pe(Z), [c, l] = X.useState(() => Z.settings.get(We, 0)), u = N(a.getParams()), d = (e) => a.setParams(se(e, s)), f = () => N(a.getParams());
 	return /* @__PURE__ */ X.createElement(r, {
 		gap: 6,
-		style: { padding: "6px 8px 8px" }
-	}, o ? null : /* @__PURE__ */ X.createElement("div", { style: Ve() }, Le), /* @__PURE__ */ X.createElement("div", {
+		style: { padding: 12 }
+	}, /* @__PURE__ */ X.createElement("div", {
 		"data-testid": "raw-denoise-controls",
-		style: {
-			display: "flex",
-			flexDirection: "column",
-			gap: 6,
-			pointerEvents: o ? "auto" : "none",
-			opacity: o ? 1 : .5
-		}
-	}, /* @__PURE__ */ X.createElement(t, {
+		title: o ? void 0 : He
+	}, /* @__PURE__ */ X.createElement(r, { gap: 6 }, /* @__PURE__ */ X.createElement(t, {
 		checked: u.on,
+		disabled: !o,
 		label: "RAW denoise",
 		onChange: (e) => {
 			d({
@@ -636,12 +642,13 @@ function He() {
 		}
 	}), /* @__PURE__ */ X.createElement(n, {
 		size: "sm",
+		disabled: !o,
 		value: String(c),
-		options: Be,
+		options: Ge,
 		onChange: (e) => {
-			l(Number(e)), Z.settings.set(ze, Number(e));
+			l(Number(e)), Z.settings.set(We, Number(e));
 		}
-	}), /* @__PURE__ */ X.createElement(Ie, {
+	}), /* @__PURE__ */ X.createElement(Ve, {
 		curves: u.curves,
 		selected: c,
 		onChange: (e) => d({
@@ -649,29 +656,31 @@ function He() {
 			curves: e
 		}),
 		onCommit: () => a.commit("RAW denoise curve"),
-		title: Re
+		title: Ue,
+		disabled: !o
 	}), /* @__PURE__ */ X.createElement(e, {
 		label: "Noise threshold",
-		value: u.threshold,
-		min: A.min,
-		max: A.sliderMax,
-		step: A.step,
+		value: ie(u.threshold),
+		min: k.min,
+		max: k.sliderMax,
+		step: k.step,
 		defaultValue: i,
+		disabled: !o,
 		onChange: (e) => d({
 			...f(),
-			threshold: Math.min(A.max, Math.max(A.min, e))
+			threshold: Math.min(k.max, Math.max(k.min, e))
 		}),
 		onCommit: () => a.commit("RAW denoise threshold")
-	})));
+	}))));
 }
 //#endregion
 //#region src/index.tsx
-var $ = `${C}.panel`;
-function Ue(e) {
-	Oe(e), Te(e), e.registerPanel({
+var $ = `${w}.panel`;
+function qe(e) {
+	Ae(e), De(e), e.registerPanel({
 		id: $,
 		title: "RAW Denoise",
-		component: He,
+		component: Ke,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
@@ -679,13 +688,13 @@ function Ue(e) {
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: De
+		onReset: ke
 	});
 }
-function We() {
-	Ee();
+function Je() {
+	Oe();
 }
 //#endregion
-export { $ as PANEL_ID, Ue as activate, We as deactivate };
+export { $ as PANEL_ID, qe as activate, Je as deactivate };
 
 //# sourceMappingURL=index.js.map

@@ -5,23 +5,25 @@
 // Pressing anywhere and dragging pulls every node of the selected curve toward
 // the pointer with a Gaussian weight around the press position; the wheel sets
 // that weight's width (the circle on the curve); double-click resets the
-// selected curve. The plot sits on the panel's themed surface and its ink
-// flips brightness against it, since canvas strokes can't read CSS variables.
+// selected curve. The plot sits on the panel's themed surface and its chrome
+// takes the theme's resolved text colours and font.
 
 import { BANDS, CURVES, NEUTRAL, NODE_X, RADIUS, cloneCurves, graphCurve, pull, wheelRadius, type Curves } from "./model";
 import { React, api } from "./rt";
+import type { ResolvedTokens } from "./safelight";
 
 const PAD = 6;
 /** darktable's DT_IOP_RAWDENOISE_RES. */
 const RES = 64;
 
-/** darktable's curve colours, all / R / G / B. */
-const CURVE_RGB: readonly (readonly [number, number, number])[] = [
-  [0.7, 0.7, 0.7],
+/** darktable's R, G and B curve colours. */
+const CHANNEL_RGB: readonly (readonly [number, number, number])[] = [
   [0.7, 0.1, 0.1],
   [0.1, 0.7, 0.1],
   [0.1, 0.1, 0.7],
 ];
+/** Matches the UI kit's disabled controls. */
+const DISABLED_OPACITY = 0.45;
 
 export interface GraphProps {
   curves: Curves;
@@ -30,7 +32,39 @@ export interface GraphProps {
   onChange(curves: Curves): void;
   onCommit(): void;
   title?: string;
+  /** Dimmed, with presses, drags, double-clicks and the wheel ignored. */
+  disabled?: boolean;
 }
+
+/** The theme's colours and font for the plot: text for the chrome and the all-channels curve. */
+export interface Ink {
+  fg: string;
+  all: string;
+  /** The R, G and B curves, darkened on a light surface, where darktable's mid tones vanish. */
+  channels: readonly string[];
+  family: string;
+  /** The smallest label size in pixels: the interface's small text. */
+  minSize: number;
+}
+
+/** Whether a resolved colour reads light; one that isn't rgb() counts as dark. */
+function isLight(colour: string): boolean {
+  const rgb = colour.match(/\d+(?:\.\d+)?/g);
+  return rgb !== null && rgb.length >= 3 && (Number(rgb[0]) + Number(rgb[1]) + Number(rgb[2])) / (3 * 255) >= 0.5;
+}
+
+function channelColours(surface: string): string[] {
+  const k = isLight(surface) ? 0.6 : 1;
+  return CHANNEL_RGB.map((rgb) => `rgb(${rgb.map((c) => Math.round(c * 255 * k)).join(",")})`);
+}
+
+export const inkOf = (t: ResolvedTokens): Ink => ({
+  fg: t.textPrimary,
+  all: t.textSecondary,
+  channels: channelColours(t.surface0),
+  family: t.fontFamily,
+  minSize: Number.parseFloat(t.textXs) || 9,
+});
 
 interface Pointer {
   x: number;
@@ -48,10 +82,8 @@ interface Drag {
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
-function rgba(rgb: readonly [number, number, number], alpha: number, dark: boolean): string {
-  // On a light surface darktable's mid greys vanish, so the curves darken.
-  const k = dark ? 1 : 0.6;
-  return `rgba(${Math.round(rgb[0] * 255 * k)},${Math.round(rgb[1] * 255 * k)},${Math.round(rgb[2] * 255 * k)},${alpha})`;
+function curveColour(index: number, ink: Ink): string {
+  return index === 0 ? ink.all : ink.channels[index - 1];
 }
 
 function polyline(ctx: CanvasRenderingContext2D, ys: readonly number[], toX: (t: number) => number, toY: (v: number) => number): void {
@@ -64,8 +96,7 @@ function polyline(ctx: CanvasRenderingContext2D, ys: readonly number[], toX: (t:
   }
 }
 
-function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curves, selected: number, pointer: Pointer | null, radius: number, dark: boolean): void {
-  const ink = dark ? "224,224,224" : "43,43,43";
+function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curves, selected: number, pointer: Pointer | null, radius: number, ink: Ink): void {
   const pw = w - 2 * PAD;
   const ph = h - 2 * PAD;
   const toX = (t: number) => PAD + t * pw;
@@ -73,9 +104,10 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
 
   ctx.clearRect(0, 0, w, h);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = `rgba(${ink},0.8)`;
+  ctx.strokeStyle = ink.fg;
+  ctx.globalAlpha = 0.8;
   ctx.strokeRect(PAD, PAD, pw, ph);
-  ctx.strokeStyle = `rgba(${ink},0.2)`;
+  ctx.globalAlpha = 0.2;
   for (let i = 1; i < 8; i++) {
     ctx.beginPath();
     ctx.moveTo(toX(i / 8), PAD);
@@ -97,7 +129,8 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
       ctx.lineTo(toX(t), toY(graphCurve(down, t)));
     }
     ctx.closePath();
-    ctx.fillStyle = `rgba(${ink},0.15)`;
+    ctx.fillStyle = ink.fg;
+    ctx.globalAlpha = 0.15;
     ctx.fill();
   }
 
@@ -106,12 +139,14 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
     const c = (selected + i + 1) % CURVES.length;
     ctx.beginPath();
     polyline(ctx, curves[c], toX, toY);
-    ctx.strokeStyle = rgba(CURVE_RGB[c], c === selected ? 1 : 0.3, dark);
+    ctx.strokeStyle = curveColour(c, ink);
+    ctx.globalAlpha = c === selected ? 1 : 0.3;
     ctx.stroke();
   }
 
   ctx.lineWidth = 1;
-  ctx.strokeStyle = `rgba(${ink},0.9)`;
+  ctx.strokeStyle = ink.fg;
+  ctx.globalAlpha = 0.9;
   for (let k = 0; k < BANDS; k++) {
     ctx.beginPath();
     ctx.arc(toX(NODE_X[k]), toY(ys[k]), 3, 0, 2 * Math.PI);
@@ -121,12 +156,13 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
   if (pointer) {
     ctx.beginPath();
     ctx.arc(toX(pointer.x), toY(graphCurve(ys, pointer.x)), radius * pw, 0, 2 * Math.PI);
-    ctx.strokeStyle = dark ? "rgba(230,230,230,0.5)" : "rgba(0,0,0,0.45)";
+    ctx.globalAlpha = 0.5;
     ctx.stroke();
   }
 
-  ctx.fillStyle = `rgba(${ink},0.75)`;
-  ctx.font = `bold ${Math.max(9, Math.round(0.08 * ph))}px sans-serif`;
+  ctx.fillStyle = ink.fg;
+  ctx.globalAlpha = 0.75;
+  ctx.font = `bold ${Math.max(ink.minSize, Math.round(0.08 * ph))}px ${ink.family}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const [label, x] of [
@@ -141,24 +177,21 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
   }
   ctx.fillText("smooth", PAD + pw / 2, PAD + 0.08 * ph);
   ctx.fillText("noisy", PAD + pw / 2, PAD + 0.92 * ph);
+  ctx.globalAlpha = 1;
 }
 
-/** Whether the canvas's resolved background reads dark. */
-function darkSurface(canvas: HTMLCanvasElement): boolean {
-  const rgb = getComputedStyle(canvas).backgroundColor.match(/\d+(?:\.\d+)?/g);
-  return rgb ? (Number(rgb[0]) + Number(rgb[1]) + Number(rgb[2])) / (3 * 255) < 0.5 : true;
-}
-
-export function Graph({ curves, selected, onChange, onCommit, title }: GraphProps) {
+export function Graph({ curves, selected, onChange, onCommit, title, disabled = false }: GraphProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null);
   const wrapRef = React.useRef<HTMLDivElement | null>(null);
   const dragRef = React.useRef<Drag | null>(null);
   const [width, setWidth] = React.useState(240);
   const [pointer, setPointer] = React.useState<Pointer | null>(null);
   const [radius, setRadius] = React.useState<number>(RADIUS.initial);
-  const [themeEpoch, setThemeEpoch] = React.useState(0);
+  const tokens = api.ui.useResolvedTokens();
   const radiusRef = React.useRef(radius);
   radiusRef.current = radius;
+  const disabledRef = React.useRef(disabled);
+  disabledRef.current = disabled;
   const height = Math.round(width * 0.6);
 
   React.useEffect(() => {
@@ -172,20 +205,19 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
     return () => ro.disconnect();
   }, []);
 
-  // The theme writes its CSS variables before it sets the id.
-  React.useEffect(
-    () =>
-      api.stores.useThemeStore.subscribe((state, previous) => {
-        if (state.activeId !== previous.activeId) setThemeEpoch((n) => n + 1);
-      }),
-    [],
-  );
+  React.useEffect(() => {
+    if (disabled) {
+      dragRef.current = null;
+      setPointer(null);
+    }
+  }, [disabled]);
 
   // Native and non-passive, so the wheel doesn't also scroll the dock.
   React.useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (disabledRef.current) return;
       e.preventDefault();
       setRadius(wheelRadius(radiusRef.current, Math.sign(e.deltaY)));
     };
@@ -201,8 +233,8 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
     canvas.width = width * dpr;
     canvas.height = height * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(ctx, width, height, curves, selected, pointer, radius, darkSurface(canvas));
-  }, [curves, selected, pointer, radius, width, height, themeEpoch]);
+    draw(ctx, width, height, curves, selected, pointer, radius, inkOf(tokens));
+  }, [curves, selected, pointer, radius, width, height, tokens]);
 
   const toData = (e: React.PointerEvent<HTMLCanvasElement>): Pointer => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -215,7 +247,7 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (e.button !== 0) return;
+    if (disabled || e.button !== 0) return;
     const at = toData(e);
     e.currentTarget.setPointerCapture?.(e.pointerId);
     dragRef.current = { start: cloneCurves(curves), x: at.x, pick: graphCurve(curves[selected], at.x) - at.y, moved: false };
@@ -223,6 +255,7 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (disabled) return;
     const at = toData(e);
     const drag = dragRef.current;
     if (!drag) {
@@ -243,6 +276,7 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
   };
 
   const onDoubleClick = () => {
+    if (disabled) return;
     const next = cloneCurves(curves);
     next[selected] = Array.from({ length: BANDS }, () => NEUTRAL);
     onChange(next);
@@ -255,8 +289,18 @@ export function Graph({ curves, selected, onChange, onCommit, title }: GraphProp
         ref={canvasRef}
         role="img"
         aria-label={`Noise curve, ${CURVES[selected] === "all" ? "all channels" : CURVES[selected]}`}
-        title={title}
-        style={{ width, height, display: "block", borderRadius: 4, background: api.ui.tokens.surface0, touchAction: "none", cursor: "crosshair" }}
+        aria-disabled={disabled}
+        title={disabled ? undefined : title}
+        style={{
+          width,
+          height,
+          display: "block",
+          borderRadius: 4,
+          background: api.ui.tokens.surface0,
+          touchAction: "none",
+          cursor: api.cursors.resolve(disabled ? "default" : "crosshair"),
+          opacity: disabled ? DISABLED_OPACITY : 1,
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

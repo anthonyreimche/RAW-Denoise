@@ -14,6 +14,11 @@ import type { ProcessingStageContribution, UniformDeclaration } from "./safeligh
 /** Ahead of capture sharpening, behind lens corrections' fringe fix. */
 export const PRIORITY = 5;
 
+/** Native pixels one draw is counted as reaching: the host multiplies it by
+ *  the draws, and the five levels' taps sit SENSOR_STEP × 1, 2, 4, 8 and 16
+ *  pixels out, so the chain as a whole reaches as far as the widest sensor's. */
+export const DRAW_REACH = Math.ceil((SENSOR_STEP.bayer * (2 ** BANDS - 1)) / DRAWS);
+
 const NAMES = ["red", "green", "blue"] as const;
 
 export function paramsStage(): ProcessingStageContribution {
@@ -28,6 +33,7 @@ export function paramsStage(): ProcessingStageContribution {
       { key: "curves", glslType: "float", length: CURVES.length * BANDS, default: Array.from({ length: CURVES.length * BANDS }, () => NEUTRAL) },
     ],
     glsl: PARAMS_INLINE,
+    dormantWhen: { on: 0 },
     presetScope: "global",
   };
 }
@@ -42,10 +48,12 @@ export function colourStage(colour: Colour): ProcessingStageContribution {
     phase: "decode",
     priority: PRIORITY + 0.1 * (colour + 1),
     reads: "current",
+    windowSafe: true,
     uniforms: [thresholds, draws, sensor],
-    passes: [{ glsl: passGlsl(colour), helpers: PASS_HELPERS, uniforms: [thresholds, sensor], iterations: { key: "draws", max: DRAWS } }],
+    passes: [{ glsl: passGlsl(colour), helpers: PASS_HELPERS, uniforms: [thresholds, sensor], iterations: { key: "draws", max: DRAWS }, reach: DRAW_REACH }],
     glsl: inlineGlsl(colour),
     helpers: TRANSFORM_HELPERS,
+    dormantWhen: { draws: 0 },
     presetScope: "global",
   };
 }
