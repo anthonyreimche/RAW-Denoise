@@ -12,15 +12,18 @@ import { fakeApi, RESOLVED_TOKENS, type Rig } from "./support/fake-api";
 let rig: Rig;
 /** Every colour and font the graph set on its canvas, in order. */
 let painted: string[];
+/** Every drawing call, in order, with its arguments. */
+let calls: { name: string; args: unknown[] }[];
 
 beforeEach(() => {
   rig = fakeApi();
   initRuntime(rig.api);
   painted = [];
+  calls = [];
   const ctx = new Proxy(
     {},
     {
-      get: () => () => undefined,
+      get: (_target, key) => (...args: unknown[]) => void calls.push({ name: String(key), args }),
       set: (_target, key, value) => {
         if (key === "strokeStyle" || key === "fillStyle" || key === "font") painted.push(String(value));
         return true;
@@ -97,6 +100,47 @@ describe("Graph theme", () => {
   it("paints its surface from the ui tokens", () => {
     const { container } = mount();
     expect(container.querySelector("canvas")?.style.background).toContain("--token-surface-0");
+  });
+});
+
+describe("Graph labels", () => {
+  /** Where the label's turned frame was put: its centre on the canvas. */
+  const labelX = (label: string): number => {
+    const at = calls.findIndex((c) => c.name === "fillText" && c.args[0] === label);
+    const moved = calls.slice(0, at).reverse().find((c) => c.name === "translate");
+    return Number(moved?.args[0]);
+  };
+
+  // Turned on their side, coarse and fine each span their font size across x.
+  it("sets coarse and fine clear of the curve's end nodes", () => {
+    mount();
+    const size = Number(/(\d+(?:\.\d+)?)px/.exec(painted.filter((v) => v.includes("px")).at(-1) ?? "")?.[1]);
+    const nodes = calls.filter((c) => c.name === "arc" && c.args[2] === 3).map((c) => Number(c.args[0]));
+    expect(size).toBeGreaterThan(0);
+    expect(nodes.length).toBeGreaterThan(0);
+    expect(labelX("coarse") + size / 2).toBeLessThan(Math.min(...nodes) - 3);
+    expect(labelX("fine") - size / 2).toBeGreaterThan(Math.max(...nodes) + 3);
+  });
+
+  it("reads a press on an end node as that end of the curve", () => {
+    const onChange = vi.fn();
+    const { container } = mount({ onChange });
+    const canvas = container.querySelector("canvas");
+    if (!canvas) throw new Error("no canvas");
+    const nodes = calls.filter((c) => c.name === "arc" && c.args[2] === 3).map((c) => Number(c.args[0]));
+    fireEvent.pointerDown(canvas, { button: 0, clientX: Math.min(...nodes), clientY: 70 });
+    fireEvent.pointerMove(canvas, { clientX: Math.min(...nodes), clientY: 10 });
+    const [all] = onChange.mock.calls.at(-1)?.[0] as number[][];
+    expect(all[0]).toBe(Math.max(...all));
+    expect(all[0]).toBeGreaterThan(all[all.length - 1]);
+  });
+
+  it("keeps them on the canvas", () => {
+    const { container } = mount();
+    const width = Number.parseFloat(container.querySelector("canvas")?.style.width ?? "");
+    const size = Number(/(\d+(?:\.\d+)?)px/.exec(painted.filter((v) => v.includes("px")).at(-1) ?? "")?.[1]);
+    expect(labelX("coarse") - size / 2).toBeGreaterThanOrEqual(0);
+    expect(labelX("fine") + size / 2).toBeLessThanOrEqual(width);
   });
 });
 

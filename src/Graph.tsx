@@ -13,6 +13,9 @@ import { React, api } from "./rt";
 import type { ResolvedTokens } from "./safelight";
 
 const PAD = 6;
+const NODE_RADIUS = 3;
+/** Between a turned label and the end nodes beside it. */
+const LABEL_GAP = 2;
 /** darktable's DT_IOP_RAWDENOISE_RES. */
 const RES = 64;
 
@@ -82,6 +85,22 @@ interface Drag {
 
 const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 
+interface Plot {
+  left: number;
+  pw: number;
+  ph: number;
+  labelSize: number;
+}
+
+/** The plot box in a w×h canvas. Coarse and fine stand turned in a gutter on
+ *  either side, so the end nodes on the box's edges never cover them. */
+function plotOf(w: number, h: number, minSize: number): Plot {
+  const ph = h - 2 * PAD;
+  const labelSize = Math.max(minSize, Math.round(0.08 * ph));
+  const left = labelSize + 2 * LABEL_GAP + NODE_RADIUS;
+  return { left, pw: w - 2 * left, ph, labelSize };
+}
+
 function curveColour(index: number, ink: Ink): string {
   return index === 0 ? ink.all : ink.channels[index - 1];
 }
@@ -97,23 +116,22 @@ function polyline(ctx: CanvasRenderingContext2D, ys: readonly number[], toX: (t:
 }
 
 function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curves, selected: number, pointer: Pointer | null, radius: number, ink: Ink): void {
-  const pw = w - 2 * PAD;
-  const ph = h - 2 * PAD;
-  const toX = (t: number) => PAD + t * pw;
+  const { left, pw, ph, labelSize } = plotOf(w, h, ink.minSize);
+  const toX = (t: number) => left + t * pw;
   const toY = (v: number) => PAD + (1 - v) * ph;
 
   ctx.clearRect(0, 0, w, h);
   ctx.lineWidth = 1;
   ctx.strokeStyle = ink.fg;
   ctx.globalAlpha = 0.8;
-  ctx.strokeRect(PAD, PAD, pw, ph);
+  ctx.strokeRect(left, PAD, pw, ph);
   ctx.globalAlpha = 0.2;
   for (let i = 1; i < 8; i++) {
     ctx.beginPath();
     ctx.moveTo(toX(i / 8), PAD);
     ctx.lineTo(toX(i / 8), PAD + ph);
-    ctx.moveTo(PAD, PAD + (i / 8) * ph);
-    ctx.lineTo(PAD + pw, PAD + (i / 8) * ph);
+    ctx.moveTo(left, PAD + (i / 8) * ph);
+    ctx.lineTo(left + pw, PAD + (i / 8) * ph);
     ctx.stroke();
   }
 
@@ -149,7 +167,7 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
   ctx.globalAlpha = 0.9;
   for (let k = 0; k < BANDS; k++) {
     ctx.beginPath();
-    ctx.arc(toX(NODE_X[k]), toY(ys[k]), 3, 0, 2 * Math.PI);
+    ctx.arc(toX(NODE_X[k]), toY(ys[k]), NODE_RADIUS, 0, 2 * Math.PI);
     ctx.stroke();
   }
 
@@ -162,12 +180,12 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
 
   ctx.fillStyle = ink.fg;
   ctx.globalAlpha = 0.75;
-  ctx.font = `bold ${Math.max(ink.minSize, Math.round(0.08 * ph))}px ${ink.family}`;
+  ctx.font = `bold ${labelSize}px ${ink.family}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   for (const [label, x] of [
-    ["coarse", PAD + 0.04 * pw],
-    ["fine", PAD + 0.96 * pw],
+    ["coarse", LABEL_GAP + labelSize / 2],
+    ["fine", w - LABEL_GAP - labelSize / 2],
   ] as const) {
     ctx.save();
     ctx.translate(x, PAD + ph / 2);
@@ -175,8 +193,8 @@ function draw(ctx: CanvasRenderingContext2D, w: number, h: number, curves: Curve
     ctx.fillText(label, 0, 0);
     ctx.restore();
   }
-  ctx.fillText("smooth", PAD + pw / 2, PAD + 0.08 * ph);
-  ctx.fillText("noisy", PAD + pw / 2, PAD + 0.92 * ph);
+  ctx.fillText("smooth", left + pw / 2, PAD + 0.08 * ph);
+  ctx.fillText("noisy", left + pw / 2, PAD + 0.92 * ph);
   ctx.globalAlpha = 1;
 }
 
@@ -240,8 +258,9 @@ export function Graph({ curves, selected, onChange, onCommit, title, disabled = 
     const r = e.currentTarget.getBoundingClientRect();
     const sx = r.width > 0 ? width / r.width : 1;
     const sy = r.height > 0 ? height / r.height : 1;
+    const { left, pw } = plotOf(width, height, inkOf(tokens).minSize);
     return {
-      x: clamp01(((e.clientX - r.left) * sx - PAD) / (width - 2 * PAD)),
+      x: clamp01(((e.clientX - r.left) * sx - left) / pw),
       y: clamp01(1 - ((e.clientY - r.top) * sy - PAD) / (height - 2 * PAD)),
     };
   };
