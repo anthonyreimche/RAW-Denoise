@@ -223,13 +223,13 @@ function P(e) {
 function pe(e, t) {
 	return t ? e.stores.useCatalogStore.getState().photos.find((e) => e.id === t) : void 0;
 }
-function me(e) {
+function F(e) {
 	let t = e.stores.useDevelopStore((e) => e.photoId);
 	return P(e.stores.useCatalogStore((e) => t ? e.photos.find((e) => e.id === t) : void 0));
 }
 //#endregion
 //#region src/glsl.ts
-function he(e) {
+function me(e) {
 	let t = e.toPrecision(10);
 	if (/e/i.test(t)) {
 		let [e, n] = t.split(/e/i);
@@ -237,23 +237,23 @@ function he(e) {
 	}
 	return t.includes(".") ? t : `${t}.0`;
 }
-var F = he, { A: I, B: L, C: R, D: z, E: B, F: V, G: H } = _, ge = -1e4, _e = "< -1000.0", U = (e) => `vec3(${e.map(F).join(", ")})`, W = (e) => U(b[e]), ve = (e) => U(v.map((t) => t[e])), G = `
+var I = me, { A: L, B: R, C: z, D: B, E: V, F: H, G: U } = _, he = -1e4, ge = "< -1000.0", W = (e) => `vec3(${e.map(I).join(", ")})`, G = (e) => W(b[e]), _e = (e) => W(v.map((t) => t[e])), ve = `
 float rdLift(float x) { return sign(x) * sqrt(abs(x)); }
 float rdLower(float y) { return sign(y) * y * y; }
 float rdBase(float x) {
   float c = clamp(x, 0.0, 1.0);
-  return c * ((${F(I)} * c + ${F(L)}) * c + ${F(R)}) / (((${F(z)} * c + ${F(B)}) * c + ${F(V)}) * c + ${F(H)})
-       + max(x - 1.0, 0.0) + min(x, 0.0) * ${F(R / H)};
+  return c * ((${I(L)} * c + ${I(R)}) * c + ${I(z)}) / (((${I(B)} * c + ${I(V)}) * c + ${I(H)}) * c + ${I(U)})
+       + max(x - 1.0, 0.0) + min(x, 0.0) * ${I(z / U)};
 }
 float rdUnbase(float y) {
   if (y >= 1.0) return y;
-  if (y <= 0.0) return y * ${F(H / R)};
+  if (y <= 0.0) return y * ${I(U / z)};
   float c = y * y;
-  float a = ${F(I)} - y * ${F(z)};
-  float b = ${F(L)} - y * ${F(B)};
-  float k = ${F(R)} - y * ${F(V)};
+  float a = ${I(L)} - y * ${I(B)};
+  float b = ${I(R)} - y * ${I(V)};
+  float k = ${I(z)} - y * ${I(H)};
   for (int i = 0; i < 6; i++) {
-    float p = ((a * c + b) * c + k) * c - y * ${F(H)};
+    float p = ((a * c + b) * c + k) * c - y * ${I(U)};
     float dp = (3.0 * a * c + 2.0 * b) * c + k;
     c = clamp(c - p / dp, 0.0, 1.0);
   }
@@ -262,7 +262,7 @@ float rdUnbase(float y) {
 float rdLinear(float v) { return uApplyBaseCurve ? rdUnbase(v) : v; }
 vec3 rdLinear3(vec3 v) { return vec3(rdLinear(v.r), rdLinear(v.g), rdLinear(v.b)); }
 vec3 rdBase3(vec3 v) { return vec3(rdBase(v.r), rdBase(v.g), rdBase(v.b)); }
-`, ye = `${G}
+`, ye = `${ve}
 float rdReflect(float p, float offset, float stride, float n, bool subImages) {
   bool sub = subImages && stride > 1.5 && abs(stride - 2.0 * floor(stride * 0.5 + 0.5)) < 1e-4;
   float first = sub ? mod(p, 2.0) : 0.0;
@@ -295,7 +295,7 @@ function be(e) {
       for (int i = -1; i <= 1; i++) {
         float qx = rdReflect(p.x, float(i) * stride, stride, res.x, subImages);
         vec3 t = readPrev((vec2(qx, qy) + 0.5) * uTexel);
-        float v = first ? rdLift(dot(${W(e)}, rdLinear3(t))) : t.x;
+        float v = first ? rdLift(dot(${G(e)}, rdLinear3(t))) : t.x;
         acc += (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0) * v;
         if (i == 0 && j == 0) {
           centre = v;
@@ -306,16 +306,16 @@ function be(e) {
     float hat = acc / 16.0;
     float th = thresholds[uPassIndex];
     removed += fade * clamp(centre - hat, -th, th);
-    c = vec3(hat, removed, ${F(ge)});
+    c = vec3(hat, removed, ${I(he)});
   }
 }`;
 }
 function xe(e) {
 	return `
-if (stageResult.z ${_e} && stageResult.y != 0.0) {
+if (stageResult.z ${ge} && stageResult.y != 0.0) {
   vec3 x = rdLinear3(lin);
-  float camera = dot(${W(e)}, x);
-  vec3 denoised = x + (rdLower(rdLift(camera) - stageResult.y) - camera) * ${ve(e)};
+  float camera = dot(${G(e)}, x);
+  vec3 denoised = x + (rdLower(rdLift(camera) - stageResult.y) - camera) * ${_e(e)};
   lin += uApplyBaseCurve ? rdBase3(denoised) - rdBase3(x) : denoised - x;
 }`;
 }
@@ -403,7 +403,7 @@ function Ee(e) {
 			reach: Ce
 		}],
 		glsl: xe(e),
-		helpers: G,
+		helpers: ve,
 		dormantWhen: { draws: 0 },
 		presetScope: "global"
 	};
@@ -632,55 +632,42 @@ var Ge = "RAW denoise works on RAW photos only.", Ke = "Drag the graph to shape 
 	label: e === "all" ? "All" : e
 }));
 function Ye() {
-	let { Slider: e } = X.components, { Toggle: t, SegmentedControl: n, Stack: r } = X.ui, a = X.develop.useParamScope(), { isRaw: o, capture: s } = me(X), [c, l] = Y.useState(() => X.settings.get(qe, 0)), u = M(a.getParams()), d = (e) => a.setParams(ce(e, s)), f = () => M(a.getParams());
-	return /* @__PURE__ */ Y.createElement(r, {
+	let { Slider: e } = X.components, { SegmentedControl: t, Stack: n } = X.ui, r = X.develop.useParamScope(), { isRaw: a, capture: o } = F(X), [s, c] = Y.useState(() => X.settings.get(qe, 0)), l = M(r.getParams()), u = (e) => r.setParams(ce(e, o)), d = () => M(r.getParams());
+	return /* @__PURE__ */ Y.createElement(n, {
 		gap: 6,
 		style: { padding: 12 }
-	}, /* @__PURE__ */ Y.createElement("div", {
-		"data-testid": "raw-denoise-controls",
-		title: o ? void 0 : Ge
-	}, /* @__PURE__ */ Y.createElement(r, { gap: 6 }, /* @__PURE__ */ Y.createElement(t, {
-		checked: u.on,
-		disabled: !o,
-		label: "RAW denoise",
-		onChange: (e) => {
-			d({
-				...f(),
-				on: e
-			}), a.commit(e ? "RAW denoise on" : "RAW denoise off");
-		}
-	}), /* @__PURE__ */ Y.createElement(n, {
+	}, /* @__PURE__ */ Y.createElement(t, {
 		size: "sm",
-		disabled: !o,
-		value: String(c),
+		disabled: !a,
+		value: String(s),
 		options: Je,
 		onChange: (e) => {
-			l(Number(e)), X.settings.set(qe, Number(e));
+			c(Number(e)), X.settings.set(qe, Number(e));
 		}
 	}), /* @__PURE__ */ Y.createElement(We, {
-		curves: u.curves,
-		selected: c,
-		onChange: (e) => d({
-			...f(),
+		curves: l.curves,
+		selected: s,
+		onChange: (e) => u({
+			...d(),
 			curves: e
 		}),
-		onCommit: () => a.commit("RAW denoise curve"),
+		onCommit: () => r.commit("RAW denoise curve"),
 		title: Ke,
-		disabled: !o
+		disabled: !a
 	}), /* @__PURE__ */ Y.createElement(e, {
 		label: "Noise threshold",
-		value: ie(u.threshold),
+		value: ie(l.threshold),
 		min: k.min,
 		max: k.sliderMax,
 		step: k.step,
 		defaultValue: i,
-		disabled: !o,
-		onChange: (e) => d({
-			...f(),
+		disabled: !a,
+		onChange: (e) => u({
+			...d(),
 			threshold: Math.min(k.max, Math.max(k.min, e))
 		}),
-		onCommit: () => a.commit("RAW denoise threshold")
-	}))));
+		onCommit: () => r.commit("RAW denoise threshold")
+	}));
 }
 //#endregion
 //#region src/index.tsx
@@ -697,7 +684,11 @@ function Xe(e) {
 			width: 268
 		},
 		modules: ["develop"],
-		onReset: Ae
+		onReset: Ae,
+		switch: {
+			param: D.on,
+			useDisabled: () => F(e).isRaw ? void 0 : Ge
+		}
 	});
 }
 function Ze() {

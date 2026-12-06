@@ -6,8 +6,9 @@
 // with a noise threshold and per-channel curves over five detail levels.
 
 import { disposeController, initController, resetAll } from "./controller";
-import { RawDenoisePanel } from "./Panel";
-import { EXTENSION_ID } from "./params";
+import { RAW_ONLY, RawDenoisePanel } from "./Panel";
+import { EXTENSION_ID, KEY } from "./params";
+import { usePhotoKind } from "./photo";
 import { initRuntime } from "./rt";
 import type { SafelightAPI } from "./safelight";
 
@@ -23,6 +24,7 @@ export function activate(host: SafelightAPI): void {
     defaultDock: { module: "develop", direction: "right", order: 6, width: 268 },
     modules: ["develop"],
     onReset: resetAll,
+    switch: { param: KEY.on, useDisabled: () => (usePhotoKind(host).isRaw ? undefined : RAW_ONLY) },
   });
 }
 

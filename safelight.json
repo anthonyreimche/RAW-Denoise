@@ -1,8 +1,8 @@
 {
   "id": "raw-denoise",
   "name": "RAW Denoise",
-  "version": "1.1.1",
-  "minAppVersion": "3.2.9",
+  "version": "1.2.0",
+  "minAppVersion": "3.2.10",
   "description": "Wavelet noise reduction for RAW photos, applied as they are decoded: each colour channel is split into five detail levels in square-root space and only the detail above each level's noise threshold is kept. A noise threshold sets the strength; curves for all channels and for red, green and blue shape it from coarse to fine detail.",
   "author": "Anthony Reimche",
   "main": "dist/index.js",

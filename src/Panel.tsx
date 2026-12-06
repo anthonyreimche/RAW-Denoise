@@ -1,8 +1,9 @@
 // RAW Denoise, a Safelight extension (GPL-3.0-or-later).
-// The Develop panel, darktable's controls: the enable toggle, the curve tabs
-// (All, R, G, B), the graph and the noise threshold. Every change writes the
-// edit and its mirrors together; a drag commits when it ends. A rendered file
-// gets disabled controls and a tooltip saying why: this works on sensor data.
+// The Develop panel, darktable's controls: the curve tabs (All, R, G, B), the
+// graph and the noise threshold; the on/off switch is core's, in the panel
+// header. Every change writes the edit and its mirrors together; a drag commits
+// when it ends. A rendered file gets disabled controls and a switch held off
+// with a tooltip saying why: this works on sensor data.
 
 import { CURVES, DEFAULT_THRESHOLD, type Curves } from "./model";
 import { deriveAll, readParams, snapThreshold, THRESHOLD, type Params } from "./params";
@@ -19,7 +20,7 @@ const TABS = CURVES.map((name, index) => ({ value: String(index), label: name ==
 
 export function RawDenoisePanel() {
   const { Slider } = api.components;
-  const { Toggle, SegmentedControl, Stack } = api.ui;
+  const { SegmentedControl, Stack } = api.ui;
   const scope = api.develop.useParamScope();
   const { isRaw, capture } = usePhotoKind(api);
   const [tab, setTab] = React.useState(() => api.settings.get(TAB_SETTING, 0));
@@ -30,49 +31,35 @@ export function RawDenoisePanel() {
 
   return (
     <Stack gap={6} style={{ padding: 12 }}>
-      {/* The tooltip sits on a wrapper, since a disabled control can swallow its own. */}
-      <div data-testid="raw-denoise-controls" title={isRaw ? undefined : RAW_ONLY}>
-        <Stack gap={6}>
-          <Toggle
-            checked={p.on}
-            disabled={!isRaw}
-            label="RAW denoise"
-            onChange={(on) => {
-              write({ ...current(), on });
-              scope.commit(on ? "RAW denoise on" : "RAW denoise off");
-            }}
-          />
-          <SegmentedControl
-            size="sm"
-            disabled={!isRaw}
-            value={String(tab)}
-            options={TABS}
-            onChange={(v) => {
-              setTab(Number(v));
-              api.settings.set(TAB_SETTING, Number(v));
-            }}
-          />
-          <Graph
-            curves={p.curves}
-            selected={tab}
-            onChange={(curves: Curves) => write({ ...current(), curves })}
-            onCommit={() => scope.commit("RAW denoise curve")}
-            title={HINT}
-            disabled={!isRaw}
-          />
-          <Slider
-            label="Noise threshold"
-            value={snapThreshold(p.threshold)}
-            min={THRESHOLD.min}
-            max={THRESHOLD.sliderMax}
-            step={THRESHOLD.step}
-            defaultValue={DEFAULT_THRESHOLD}
-            disabled={!isRaw}
-            onChange={(v) => write({ ...current(), threshold: Math.min(THRESHOLD.max, Math.max(THRESHOLD.min, v)) })}
-            onCommit={() => scope.commit("RAW denoise threshold")}
-          />
-        </Stack>
-      </div>
+      <SegmentedControl
+        size="sm"
+        disabled={!isRaw}
+        value={String(tab)}
+        options={TABS}
+        onChange={(v) => {
+          setTab(Number(v));
+          api.settings.set(TAB_SETTING, Number(v));
+        }}
+      />
+      <Graph
+        curves={p.curves}
+        selected={tab}
+        onChange={(curves: Curves) => write({ ...current(), curves })}
+        onCommit={() => scope.commit("RAW denoise curve")}
+        title={HINT}
+        disabled={!isRaw}
+      />
+      <Slider
+        label="Noise threshold"
+        value={snapThreshold(p.threshold)}
+        min={THRESHOLD.min}
+        max={THRESHOLD.sliderMax}
+        step={THRESHOLD.step}
+        defaultValue={DEFAULT_THRESHOLD}
+        disabled={!isRaw}
+        onChange={(v) => write({ ...current(), threshold: Math.min(THRESHOLD.max, Math.max(THRESHOLD.min, v)) })}
+        onCommit={() => scope.commit("RAW denoise threshold")}
+      />
     </Stack>
   );
 }

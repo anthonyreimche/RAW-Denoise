@@ -4,7 +4,7 @@
 //
 // The photo's edit is the develop store's param bag, so the panel's scope and
 // the controller see the same values. Core's Slider is a stub that keeps the
-// props it was last drawn with; the UI kit's Toggle and SegmentedControl are
+// props it was last drawn with; the UI kit's SegmentedControl are
 // plain buttons a test can click, disabled as the kit's are.
 
 import * as React from "react";
@@ -17,7 +17,6 @@ import type {
   SafelightAPI,
   SegmentedControlProps,
   SliderProps,
-  ToggleProps,
 } from "../../src/safelight";
 
 interface DevelopFake {
@@ -136,14 +135,6 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     return React.createElement("div", { "data-slider": id }, `${props.label} ${props.value}`);
   }
 
-  function Toggle(props: ToggleProps) {
-    return React.createElement(
-      "button",
-      { role: "switch", "aria-checked": props.checked, disabled: props.disabled, title: props.title, onClick: () => props.onChange(!props.checked) },
-      props.label,
-    );
-  }
-
   function SegmentedControl(props: SegmentedControlProps) {
     return React.createElement(
       "div",
@@ -174,7 +165,6 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     unregisterProcessingStage: (id: string) => void unregistered.push(id),
     components: { Slider },
     ui: {
-      Toggle,
       SegmentedControl,
       Stack,
       tokens: { surface0: "var(--token-surface-0)" },

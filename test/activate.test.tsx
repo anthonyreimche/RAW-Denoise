@@ -1,8 +1,10 @@
 // What activate() registers, and what deactivate() takes back.
 
+import { cleanup, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { activate, deactivate, PANEL_ID } from "../src/index";
-import { RawDenoisePanel } from "../src/Panel";
+import { React } from "../src/rt";
+import { RAW_ONLY, RawDenoisePanel } from "../src/Panel";
 import { KEY, STAGE_IDS, drawsKey, sensorKey, thresholdsKey } from "../src/params";
 import { FUJI_XTRANS, fakeApi } from "./support/fake-api";
 
@@ -13,6 +15,35 @@ describe("activate", () => {
     expect(rig.stages.map((s) => s.id)).toEqual([...STAGE_IDS]);
     expect(rig.panels).toHaveLength(1);
     expect(rig.panels[0]).toMatchObject({ id: PANEL_ID, title: "RAW Denoise", component: RawDenoisePanel, defaultDock: { module: "develop", direction: "right" } });
+    deactivate();
+  });
+
+  it("declares the panel's switch on the on param, held off on a rendered file", () => {
+    const rendered = fakeApi({}, { mimeType: "image/jpeg" });
+    activate(rendered.api);
+    const panelSwitch = rendered.panels[0].switch;
+    expect(panelSwitch?.param).toBe(KEY.on);
+    const reason = () => {
+      let seen: string | undefined;
+      const Probe = () => {
+        seen = panelSwitch?.useDisabled?.();
+        return null;
+      };
+      render(<Probe />);
+      cleanup();
+      return seen;
+    };
+    expect(reason()).toBe(RAW_ONLY);
+    deactivate();
+    const raw = fakeApi();
+    activate(raw.api);
+    expect(raw.panels[0].switch?.param).toBe(KEY.on);
+    const Probe = () => {
+      expect(raw.panels[0].switch?.useDisabled?.()).toBeUndefined();
+      return null;
+    };
+    render(<Probe />);
+    cleanup();
     deactivate();
   });
 
