@@ -13,7 +13,6 @@ import {
   NEUTRAL,
   NODE_X,
   NOISE_ALL,
-  RADIUS,
   baseline,
   defaultCurves,
   denoiseImage,
@@ -25,11 +24,9 @@ import {
   lift,
   lower,
   nodeForce,
-  pull,
   removal,
   sensorOf,
   unbaseline,
-  wheelRadius,
   type Curves,
 } from "../src/model";
 import { computeChannelNoise, dwtDenoise, force, rawdenoise, rggb } from "./dt-reference";
@@ -316,21 +313,5 @@ describe("graph", () => {
       expect(v).toBeGreaterThanOrEqual(0);
       expect(v).toBeLessThanOrEqual(1);
     }
-  });
-
-  it("pulls nodes with darktable's Gaussian weight", () => {
-    const ys = [0.5, 0.5, 0.5, 0.5, 0.5];
-    const out = pull(ys, 0.5, 1, 0.1);
-    expect(out[2]).toBe(1);
-    expect(out[1]).toBeCloseTo(0.5 + 0.5 * Math.exp(-6.25), 12);
-    expect(out[0]).toBeCloseTo(0.5, 9);
-  });
-
-  it("scales the radius 10 % a wheel notch inside darktable's bounds", () => {
-    expect(RADIUS.initial).toBeCloseTo(0.1, 12);
-    expect(wheelRadius(0.1, 1)).toBeCloseTo(0.11, 12);
-    expect(wheelRadius(0.1, -1)).toBeCloseTo(0.09, 12);
-    expect(wheelRadius(RADIUS.min, -1)).toBe(RADIUS.min);
-    expect(wheelRadius(RADIUS.max, 1)).toBe(RADIUS.max);
   });
 });

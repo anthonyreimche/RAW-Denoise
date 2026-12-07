@@ -373,20 +373,8 @@ export function graphCurve(ys: readonly number[], x: number): number {
   return Math.min(1, Math.max(0, v));
 }
 
-/** darktable's dt_iop_rawdenoise_get_params: every node pulled toward
- *  `target` with a Gaussian weight around `x` of width `radius`. Stored values
- *  stay inside 0..1, where the processing clamps them anyway. */
-export function pull(ys: readonly number[], x: number, target: number, radius: number): number[] {
-  return ys.map((y, k) => {
-    const f = Math.exp(-((x - NODE_X[k]) ** 2) / (radius * radius));
-    return Math.min(1, Math.max(0, (1 - f) * y + f * target));
-  });
-}
-
-/** The graph's influence radius: darktable starts at 1/(2·BANDS) and the wheel
- *  scales it by 10 % a notch, between 0.2/BANDS and 1. */
+/** How far a drag on the graph reaches: darktable starts at 1/(2·BANDS) and
+ *  keeps it between 0.2/BANDS and 1. Core's band curve editor pulls with
+ *  darktable's Gaussian (dt_iop_rawdenoise_get_params) and scales it 10 % a
+ *  wheel notch. */
 export const RADIUS = { initial: 1 / (2 * BANDS), min: 0.2 / BANDS, max: 1 } as const;
-
-export function wheelRadius(radius: number, notches: number): number {
-  return Math.min(RADIUS.max, Math.max(RADIUS.min, radius * (1 + 0.1 * notches)));
-}

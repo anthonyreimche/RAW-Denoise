@@ -3,13 +3,15 @@
 // so a test shows what to add here when the extension starts using more.
 //
 // The photo's edit is the develop store's param bag, so the panel's scope and
-// the controller see the same values. Core's Slider is a stub that keeps the
-// props it was last drawn with; the UI kit's SegmentedControl are
-// plain buttons a test can click, disabled as the kit's are.
+// the controller see the same values. Core's Slider and BandCurveEditor are
+// stubs that keep the props they were last drawn with, so a test can drive
+// their gestures' callbacks; the UI kit's SegmentedControl are plain buttons a
+// test can click, disabled as the kit's are.
 
 import * as React from "react";
 import { create, type StoreApi, type UseBoundStore } from "zustand";
 import type {
+  BandCurveEditorProps,
   PanelContribution,
   ParamScope,
   ProcessingStageContribution,
@@ -23,7 +25,7 @@ interface DevelopFake {
   photoId: string | null;
   paramBag: Record<string, unknown>;
   setDynParams(patch: Record<string, unknown>): void;
-  commitEdit(label: string): Promise<void>;
+  commitEdit(label: string, options?: { detail?: string }): Promise<void>;
 }
 
 export interface FakePhoto {
@@ -49,8 +51,12 @@ export interface Rig {
   params(): Readonly<Record<string, unknown>>;
   /** The labels of the undo steps the extension made, in order. */
   commits: string[];
+  /** The detail each undo step was committed with, in order. */
+  details: (string | undefined)[];
   /** The latest props of each slider drawn in `root`, in document order. */
   sliders(root: ParentNode): SliderProps[];
+  /** The latest props of the band curve editor, or null before it is drawn. */
+  bandEditor(): BandCurveEditorProps | null;
 }
 
 export const NIKON_RAW: FakePhoto = { mimeType: "image/x-nikon-nef", exif: { cameraMake: "NIKON CORPORATION", cameraModel: "NIKON D3100" } };
@@ -99,10 +105,12 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
   const stages: ProcessingStageContribution[] = [];
   const unregistered: string[] = [];
   const commits: string[] = [];
+  const details: (string | undefined)[] = [];
   const settings = new Map<string, unknown>();
   const defaults = new Map<string, unknown>();
   const sliderProps = new Map<number, SliderProps>();
   let nextSlider = 0;
+  let bandEditor: BandCurveEditorProps | null = null;
 
   const develop = create<DevelopFake>()((set) => ({
     photoId: "p1",
@@ -113,7 +121,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
         for (const [key, value] of Object.entries(patch)) if (value === undefined) delete next[key];
         return { paramBag: next };
       }),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => void (commits.push(label), details.push(options?.detail)),
   }));
   const catalog = create<CatalogFake>()(() => ({ photos: [{ id: "p1", ...photo }] }));
   const resolved = create<ResolvedTokens>()(() => ({ ...RESOLVED_TOKENS }));
@@ -125,7 +133,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
       getParam: (key) => (key in params ? params[key] : defaults.get(key)),
       getParams: () => params,
       setParams: (patch) => develop.getState().setDynParams(patch),
-      commit: (label) => void commits.push(label),
+      commit: (label, options) => void (commits.push(label), details.push(options?.detail)),
     };
   }
 
@@ -133,6 +141,11 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     const id = React.useRef(nextSlider++).current;
     sliderProps.set(id, props);
     return React.createElement("div", { "data-slider": id }, `${props.label} ${props.value}`);
+  }
+
+  function BandCurveEditor(props: BandCurveEditorProps) {
+    bandEditor = props;
+    return React.createElement("div", { "data-band-editor": "", "aria-label": props.label, title: props.title });
   }
 
   function SegmentedControl(props: SegmentedControlProps) {
@@ -163,7 +176,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
       for (const u of c.uniforms) defaults.set(`${c.id}.${u.key}`, u.default);
     },
     unregisterProcessingStage: (id: string) => void unregistered.push(id),
-    components: { Slider },
+    components: { Slider, BandCurveEditor },
     ui: {
       SegmentedControl,
       Stack,
@@ -191,6 +204,8 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     settings,
     params: () => develop.getState().paramBag,
     commits,
+    details,
+    bandEditor: () => bandEditor,
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((el) => {
         const props = sliderProps.get(Number(el.getAttribute("data-slider")));

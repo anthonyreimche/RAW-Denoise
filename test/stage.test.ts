@@ -5,8 +5,10 @@
 import { describe, expect, it } from "vitest";
 import manifest from "../safelight.json";
 import { glslLiteral, inlineGlsl, passGlsl } from "../src/glsl";
-import { BANDS, CAMERA_FROM_WORKING, COLOURS, CURVES, WORKING_FROM_CAMERA } from "../src/model";
-import { COLOUR_STAGE_IDS, DRAWS, KEY, PARAMS_STAGE_ID, STAGE_IDS, defaultParams, derivedPatch, drawsKey, editPatch } from "../src/params";
+import { BANDS, CAMERA_FROM_WORKING, COLOURS, CURVES, SENSOR_STEP, WORKING_FROM_CAMERA, defaultCurves } from "../src/model";
+import { COLOUR_STAGE_IDS, DRAWS, KEY, PARAMS_STAGE_ID, STAGE_IDS, defaultParams, deriveAll, derivedPatch, drawsKey, editPatch, readParams, sensorKey, thresholdsKey } from "../src/params";
+import { kindOf } from "../src/photo";
+import type { ComputeUniformsInput } from "../src/safelight";
 import { PRIORITY, allStages, colourStage, paramsStage } from "../src/stage";
 import { passFetches } from "./fetch-budget";
 
@@ -57,6 +59,40 @@ describe("stages", () => {
     }
     expect(paramsStage().uniforms.find((u) => u.key === "on")?.default).toBe(0);
     expect(paramsStage().uniforms.find((u) => u.key === "curves")?.default).toHaveLength(CURVES.length * BANDS);
+  });
+
+  it("keep what the extension works out from the edit out of History", () => {
+    expect(paramsStage().uniforms.filter((u) => u.computed)).toEqual([]);
+    for (const colour of COLOURS) {
+      expect(colourStage(colour).uniforms.map((u) => [u.key, u.computed])).toEqual([
+        ["thresholds", true],
+        ["draws", true],
+        ["sensor", true],
+      ]);
+    }
+  });
+
+  it("work the mirrors out for a photo never opened in Develop, as the panel writes them", async () => {
+    const edit = deriveAll({ on: true, threshold: 0.02, curves: defaultCurves() });
+    const photos = [
+      { mimeType: "image/x-fuji-raf", exif: { cameraMake: "FUJIFILM", cameraModel: "X-T4" } },
+      { mimeType: "image/x-canon-cr2", exif: { cameraMake: "Canon", cameraModel: "EOS R5", rawExposureBias: 1 } },
+    ];
+    for (const photo of photos) {
+      const { capture } = kindOf(photo);
+      const written = deriveAll(readParams(edit), capture);
+      for (const colour of COLOURS) {
+        const run = colourStage(colour).computeUniforms;
+        const input = { photo, paramBag: edit } as unknown as ComputeUniformsInput;
+        expect(await run?.(input)).toEqual({
+          thresholds: written[thresholdsKey(colour)],
+          draws: written[drawsKey(colour)],
+          sensor: written[sensorKey(colour)] ?? SENSOR_STEP.bayer,
+        });
+      }
+    }
+    const idle = colourStage(0).computeUniforms?.({ photo: photos[0], paramBag: {} } as unknown as ComputeUniformsInput);
+    expect(idle).toMatchObject({ draws: 0, thresholds: [0, 0, 0, 0, 0] });
   });
 
   it("declare dormantWhen at the values an untouched edit writes", () => {

@@ -1,179 +1,120 @@
-// The noise graph draws in the theme's resolved colours and font, redraws when
-// they change, carries the explanation as a tooltip, and is dimmed and deaf to
-// gestures while disabled.
+// The noise graph is core's band curve editor: four curves over darktable's
+// five nodes, its Gaussian pull (which core's own tests pin to darktable's
+// get_params, as 1.1 ran it), the curve through the nodes as darktable draws
+// it, and every gesture's values stored exactly as the hand-drawn graph of 1.1
+// stored them.
 
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultCurves } from "../src/model";
-import { Graph } from "../src/Graph";
-import { initRuntime, React } from "../src/rt";
-import { fakeApi, RESOLVED_TOKENS, type Rig } from "./support/fake-api";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { activate, deactivate } from "../src/index";
+import { CURVES, NEUTRAL, NODE_X, RADIUS, defaultCurves, graphCurve, type Curves } from "../src/model";
+import { HINT, RawDenoisePanel } from "../src/Panel";
+import { deriveAll, readParams } from "../src/params";
+import { React } from "../src/rt";
+import type { BandCurveEditorProps } from "../src/safelight";
+import { RESOLVED_TOKENS, fakeApi, type FakePhoto } from "./support/fake-api";
 
-let rig: Rig;
-/** Every colour and font the graph set on its canvas, in order. */
-let painted: string[];
-/** Every drawing call, in order, with its arguments. */
-let calls: { name: string; args: unknown[] }[];
-
-beforeEach(() => {
-  rig = fakeApi();
-  initRuntime(rig.api);
-  painted = [];
-  calls = [];
-  const ctx = new Proxy(
-    {},
-    {
-      get: (_target, key) => (...args: unknown[]) => void calls.push({ name: String(key), args }),
-      set: (_target, key, value) => {
-        if (key === "strokeStyle" || key === "fillStyle" || key === "font") painted.push(String(value));
-        return true;
-      },
-    },
-  );
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(ctx as CanvasRenderingContext2D);
-});
+function setup(params: Record<string, unknown> = {}, photo?: FakePhoto) {
+  const rig = fakeApi(params, photo);
+  activate(rig.api);
+  render(<RawDenoisePanel />);
+  const editor = (): BandCurveEditorProps => {
+    const props = rig.bandEditor();
+    if (!props) throw new Error("no band curve editor");
+    return props;
+  };
+  return { rig, editor };
+}
 
 afterEach(() => {
   cleanup();
-  vi.restoreAllMocks();
+  deactivate();
 });
 
-const mount = (props: { disabled?: boolean; onChange?: () => void; onCommit?: () => void; title?: string } = {}) =>
-  render(
-    <Graph
-      curves={defaultCurves()}
-      selected={0}
-      onChange={props.onChange ?? (() => undefined)}
-      onCommit={props.onCommit ?? (() => undefined)}
-      title={props.title}
-      disabled={props.disabled}
-    />,
-  );
+const CURVES_EDITED: Curves = [
+  [0.1, 0.2, 0.3, 0.4, 0.9],
+  [0.9, 0.9, 0.9, 0.9, 0.9],
+  [0.5, 0.6, 0.5, 0.4, 0.5],
+  [0.3, 0.3, 0.3, 0.3, 0.3],
+];
+const STATE = { on: true, threshold: 0.02, curves: CURVES_EDITED };
 
-describe("Graph theme", () => {
-  it("draws its chrome in the theme's text colour", () => {
-    mount();
-    expect(painted).toContain(RESOLVED_TOKENS.textPrimary);
+describe("Noise graph", () => {
+  it("draws the four curves over darktable's nodes, the selected one active", () => {
+    const { editor } = setup(deriveAll(STATE));
+    const e = editor();
+    expect(e.positions).toEqual(NODE_X);
+    expect(e.curves.map((c) => c.values)).toEqual(CURVES_EDITED);
+    expect(e.curves.map((c) => c.baseline)).toEqual(CURVES.map(() => NEUTRAL));
+    expect(e.active).toBe(0);
+    expect(e.range ?? [0, 1]).toEqual([0, 1]);
+    expect(e.label).toBe("Noise curve, all channels");
   });
 
-  it("sets its labels in the interface's font", () => {
-    mount();
-    expect(painted.some((v) => v.endsWith(RESOLVED_TOKENS.fontFamily))).toBe(true);
+  it("pulls with core's Gaussian, the weight darktable's get_params uses", () => {
+    const e = setup().editor();
+    expect(e.pull === undefined || (e.pull.kind === "toward" && e.pull.weight === undefined)).toBe(true);
   });
 
-  it("redraws in the new colours when the theme changes", () => {
-    mount();
-    painted = [];
-    act(() => rig.resolved.setState({ textPrimary: "rgb(1, 2, 3)" }));
-    expect(painted).toContain("rgb(1, 2, 3)");
+  it("draws and picks from darktable's curve through the nodes", () => {
+    const e = setup(deriveAll(STATE)).editor();
+    for (const c of e.curves) {
+      for (let i = 0; i <= 20; i++) expect(c.evaluate?.(i / 20, c.values)).toBe(graphCurve(c.values, i / 20));
+    }
   });
 
-  it("draws the R, G and B curves in their own colours on a dark surface", () => {
-    mount();
-    expect(painted).toEqual(expect.arrayContaining(["rgb(179,26,26)", "rgb(26,179,26)", "rgb(26,26,179)"]));
+  it("starts the reach at darktable's 1/(2·bands) and lets the wheel scale it inside its bounds", () => {
+    const { editor } = setup();
+    expect(editor().radius).toBeCloseTo(0.1, 12);
+    expect(editor().radiusBounds?.[0]).toBeCloseTo(0.04, 12);
+    expect(editor().radiusBounds?.[1]).toBe(1);
+    expect(editor().radiusBounds).toEqual([RADIUS.min, RADIUS.max]);
+    act(() => editor().onRadiusChange?.(0.3));
+    expect(editor().radius).toBe(0.3);
   });
 
-  it("darkens the R, G and B curves on a light surface", () => {
-    rig.resolved.setState({ surface0: "rgb(236, 236, 236)" });
-    mount();
-    expect(painted).toEqual(expect.arrayContaining(["rgb(107,15,15)", "rgb(15,107,15)", "rgb(15,15,107)"]));
-    expect(painted).not.toContain("rgb(179,26,26)");
+  it("stores a drag's values on the curve it edits, the others and the threshold as they were", () => {
+    const { rig, editor } = setup(deriveAll(STATE));
+    const pulled = [0.4, 0.55, 0.7, 0.55, 0.4];
+    act(() => editor().onChange(pulled, 2));
+    const expected = CURVES_EDITED.map((row, i) => (i === 2 ? pulled : row));
+    expect(rig.params()).toEqual(deriveAll({ ...STATE, curves: expected }));
+    expect(rig.commits).toEqual([]);
+    act(() => editor().onCommit("pull", 2));
+    expect(rig.commits).toEqual(["RAW denoise curve"]);
   });
 
-  it("doesn't read the canvas's computed style", () => {
-    const read = vi.spyOn(window, "getComputedStyle");
-    mount();
-    expect(read).not.toHaveBeenCalled();
+  it("resets only the curve the double-click was on", () => {
+    const { rig, editor } = setup(deriveAll(STATE));
+    act(() => editor().onReset?.(1));
+    const after = readParams(rig.params()).curves;
+    expect(after[1]).toEqual([NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL, NEUTRAL]);
+    expect(after[0]).toEqual(CURVES_EDITED[0]);
+    expect(rig.commits).toEqual(["RAW denoise curve"]);
   });
 
-  it("does not watch the document's attributes", () => {
-    const observe = vi.spyOn(MutationObserver.prototype, "observe");
-    mount();
-    expect(observe).not.toHaveBeenCalled();
+  it("names the plot's edges as darktable does", () => {
+    expect(setup().editor().labels).toEqual({ left: "coarse", right: "fine", top: "smooth", bottom: "noisy" });
   });
 
-  it("takes its cursor from the cursor theme", () => {
-    const view = mount();
-    expect(view.container.querySelector("canvas")?.style.cursor).toBe("cell");
+  it("draws R, G and B in the theme's red, green and blue, and All in the curve colour", () => {
+    const e = setup().editor();
+    expect(e.curves.map((c) => c.color)).toEqual([undefined, RESOLVED_TOKENS.labelRed, RESOLVED_TOKENS.labelGreen, RESOLVED_TOKENS.labelBlue]);
   });
 
-  it("paints its surface from the ui tokens", () => {
-    const { container } = mount();
-    expect(container.querySelector("canvas")?.style.background).toContain("--token-surface-0");
-  });
-});
-
-describe("Graph labels", () => {
-  /** Where the label's turned frame was put: its centre on the canvas. */
-  const labelX = (label: string): number => {
-    const at = calls.findIndex((c) => c.name === "fillText" && c.args[0] === label);
-    const moved = calls.slice(0, at).reverse().find((c) => c.name === "translate");
-    return Number(moved?.args[0]);
-  };
-
-  // Turned on their side, coarse and fine each span their font size across x.
-  it("sets coarse and fine clear of the curve's end nodes", () => {
-    mount();
-    const size = Number(/(\d+(?:\.\d+)?)px/.exec(painted.filter((v) => v.includes("px")).at(-1) ?? "")?.[1]);
-    const nodes = calls.filter((c) => c.name === "arc" && c.args[2] === 3).map((c) => Number(c.args[0]));
-    expect(size).toBeGreaterThan(0);
-    expect(nodes.length).toBeGreaterThan(0);
-    expect(labelX("coarse") + size / 2).toBeLessThan(Math.min(...nodes) - 3);
-    expect(labelX("fine") - size / 2).toBeGreaterThan(Math.max(...nodes) + 3);
+  it("carries the how-to as its tooltip", () => {
+    expect(setup().editor().title).toBe(HINT);
   });
 
-  it("reads a press on an end node as that end of the curve", () => {
-    const onChange = vi.fn();
-    const { container } = mount({ onChange });
-    const canvas = container.querySelector("canvas");
-    if (!canvas) throw new Error("no canvas");
-    const nodes = calls.filter((c) => c.name === "arc" && c.args[2] === 3).map((c) => Number(c.args[0]));
-    fireEvent.pointerDown(canvas, { button: 0, clientX: Math.min(...nodes), clientY: 70 });
-    fireEvent.pointerMove(canvas, { clientX: Math.min(...nodes), clientY: 10 });
-    const [all] = onChange.mock.calls.at(-1)?.[0] as number[][];
-    expect(all[0]).toBe(Math.max(...all));
-    expect(all[0]).toBeGreaterThan(all[all.length - 1]);
+  it("is disabled on a rendered file", () => {
+    expect(setup({}, { mimeType: "image/jpeg" }).editor().disabled).toBe(true);
+    cleanup();
+    deactivate();
+    expect(setup().editor().disabled).toBe(false);
   });
 
-  it("keeps them on the canvas", () => {
-    const { container } = mount();
-    const width = Number.parseFloat(container.querySelector("canvas")?.style.width ?? "");
-    const size = Number(/(\d+(?:\.\d+)?)px/.exec(painted.filter((v) => v.includes("px")).at(-1) ?? "")?.[1]);
-    expect(labelX("coarse") - size / 2).toBeGreaterThanOrEqual(0);
-    expect(labelX("fine") + size / 2).toBeLessThanOrEqual(width);
-  });
-});
-
-describe("Graph disabled", () => {
-  it("dims and drops its tooltip and crosshair", () => {
-    const { container } = mount({ disabled: true, title: "How to" });
-    const canvas = container.querySelector("canvas");
-    expect(canvas?.getAttribute("aria-disabled")).toBe("true");
-    expect(canvas?.style.opacity).toBe("0.45");
-    expect(canvas?.getAttribute("title")).toBeNull();
-    expect(canvas?.style.cursor).toBe("default");
-  });
-
-  it("ignores presses, drags and double-clicks", () => {
-    const onChange = vi.fn();
-    const onCommit = vi.fn();
-    const { container } = mount({ disabled: true, onChange, onCommit });
-    const canvas = container.querySelector("canvas");
-    if (!canvas) throw new Error("no canvas");
-    fireEvent.pointerDown(canvas, { button: 0, clientX: 50, clientY: 50 });
-    fireEvent.pointerMove(canvas, { clientX: 50, clientY: 10 });
-    fireEvent.pointerUp(canvas);
-    fireEvent.doubleClick(canvas);
-    expect(onChange).not.toHaveBeenCalled();
-    expect(onCommit).not.toHaveBeenCalled();
-  });
-
-  it("leaves the wheel to scroll the dock", () => {
-    const { container } = mount({ disabled: true });
-    const canvas = container.querySelector("canvas");
-    if (!canvas) throw new Error("no canvas");
-    const wheel = new WheelEvent("wheel", { deltaY: 100, cancelable: true });
-    canvas.dispatchEvent(wheel);
-    expect(wheel.defaultPrevented).toBe(false);
+  it("keeps darktable's neutral curves untouched until a gesture", () => {
+    const { rig } = setup();
+    expect(readParams(rig.params()).curves).toEqual(defaultCurves());
   });
 });

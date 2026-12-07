@@ -8,7 +8,8 @@
 
 import { inlineGlsl, passGlsl, PARAMS_INLINE, PASS_HELPERS, TRANSFORM_HELPERS } from "./glsl";
 import { BANDS, COLOURS, CURVES, DEFAULT_THRESHOLD, NEUTRAL, SENSOR_STEP, type Colour } from "./model";
-import { COLOUR_STAGE_IDS, DRAWS, PARAMS_STAGE_ID } from "./params";
+import { COLOUR_STAGE_IDS, DRAWS, PARAMS_STAGE_ID, derivedPatch, drawsKey, readParams, sensorKey, thresholdsKey } from "./params";
+import { kindOf } from "./photo";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
 /** Ahead of capture sharpening, behind lens corrections' fringe fix. */
@@ -39,9 +40,9 @@ export function paramsStage(): ProcessingStageContribution {
 }
 
 export function colourStage(colour: Colour): ProcessingStageContribution {
-  const thresholds: UniformDeclaration = { key: "thresholds", glslType: "float", length: BANDS, default: [0, 0, 0, 0, 0] };
-  const draws: UniformDeclaration = { key: "draws", glslType: "int", default: 0 };
-  const sensor: UniformDeclaration = { key: "sensor", glslType: "float", default: SENSOR_STEP.bayer };
+  const thresholds: UniformDeclaration = { key: "thresholds", glslType: "float", length: BANDS, default: [0, 0, 0, 0, 0], computed: true };
+  const draws: UniformDeclaration = { key: "draws", glslType: "int", default: 0, computed: true };
+  const sensor: UniformDeclaration = { key: "sensor", glslType: "float", default: SENSOR_STEP.bayer, computed: true };
   return {
     id: COLOUR_STAGE_IDS[colour],
     name: `RAW Denoise ${NAMES[colour]}`,
@@ -53,6 +54,14 @@ export function colourStage(colour: Colour): ProcessingStageContribution {
     passes: [{ glsl: passGlsl(colour), helpers: PASS_HELPERS, uniforms: [thresholds, sensor], iterations: { key: "draws", max: DRAWS }, reach: DRAW_REACH }],
     glsl: inlineGlsl(colour),
     helpers: TRANSFORM_HELPERS,
+    computeUniforms: ({ photo, paramBag }) => {
+      const patch = derivedPatch(readParams(paramBag), kindOf(photo).capture);
+      return {
+        thresholds: patch[thresholdsKey(colour)] as number[],
+        draws: patch[drawsKey(colour)] as number,
+        sensor: (patch[sensorKey(colour)] as number | undefined) ?? SENSOR_STEP.bayer,
+      };
+    },
     dormantWhen: { draws: 0 },
     presetScope: "global",
   };

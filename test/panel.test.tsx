@@ -14,7 +14,7 @@ function setup(params: Record<string, unknown> = {}, photo?: FakePhoto) {
   const rig = fakeApi(params, photo);
   activate(rig.api);
   const view = render(<RawDenoisePanel />);
-  return { rig, view, threshold: () => rig.sliders(view.container)[0] };
+  return { rig, view, threshold: () => rig.sliders(view.container)[0], graph: () => rig.bandEditor() };
 }
 
 afterEach(() => {
@@ -31,10 +31,10 @@ describe("RawDenoisePanel", () => {
   });
 
   it("leaves every control enabled on a RAW", () => {
-    const { threshold } = setup({ [KEY.on]: 1 });
+    const { threshold, graph } = setup({ [KEY.on]: 1 });
     for (const tab of screen.getAllByRole("tab")) expect(tab.hasAttribute("disabled")).toBe(false);
     expect(threshold().disabled).toBe(false);
-    expect(screen.getByRole("img").getAttribute("aria-disabled")).toBe("false");
+    expect(graph()?.disabled).toBe(false);
   });
 
   it("writes the threshold live and commits when the drag ends", () => {
@@ -67,37 +67,40 @@ describe("RawDenoisePanel", () => {
   });
 
   it("offers the All, R, G and B curves and remembers the choice", () => {
-    const { rig } = setup({ [KEY.on]: 1 });
+    const { rig, graph } = setup({ [KEY.on]: 1 });
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
     expect(tabs).toEqual(["All", "R", "G", "B"]);
     fireEvent.click(screen.getByRole("tab", { name: "G" }));
     expect(rig.settings.get("curveTab")).toBe(2);
-    expect(screen.getByRole("img").getAttribute("aria-label")).toBe("Noise curve, G");
+    expect(graph()?.label).toBe("Noise curve, G");
+    expect(graph()?.active).toBe(2);
   });
 
   it("resets the selected curve on a double-click of the graph", () => {
     const curves = defaultCurves();
     curves[0] = [0.1, 0.2, 0.3, 0.4, 0.9];
     curves[1] = [0.9, 0.9, 0.9, 0.9, 0.9];
-    const { rig } = setup(deriveAll({ on: true, threshold: 0.01, curves }));
-    fireEvent.doubleClick(screen.getByRole("img"));
+    const { rig, graph } = setup(deriveAll({ on: true, threshold: 0.01, curves }));
+    act(() => graph()?.onReset?.(graph()?.active ?? -1));
     const after = readParams(rig.params()).curves;
     expect(after[0]).toEqual([0.5, 0.5, 0.5, 0.5, 0.5]);
     expect(after[1]).toEqual(curves[1]);
     expect(rig.commits).toEqual(["RAW denoise curve"]);
+    expect(rig.details).toEqual(["all channels"]);
+  });
+
+  it("names the curve a drag ended on", () => {
+    const { rig, graph } = setup({ [KEY.on]: 1 });
+    fireEvent.click(screen.getByRole("tab", { name: "G" }));
+    act(() => graph()?.onCommit("pull", 2));
+    expect(rig.details).toEqual(["G"]);
   });
 
   it("notes that a rendered file isn't denoised and disables its controls", () => {
-    const { threshold } = setup({ [KEY.on]: 1 }, { mimeType: "image/jpeg" });
+    const { threshold, graph } = setup({ [KEY.on]: 1 }, { mimeType: "image/jpeg" });
     for (const tab of screen.getAllByRole("tab")) expect(tab.hasAttribute("disabled")).toBe(true);
     expect(threshold().disabled).toBe(true);
-    expect(screen.getByRole("img").getAttribute("aria-disabled")).toBe("true");
-  });
-
-  it("leaves a rendered file's curve alone on a double-click", () => {
-    const { rig } = setup({ [KEY.on]: 1 }, { mimeType: "image/jpeg" });
-    fireEvent.doubleClick(screen.getByRole("img"));
-    expect(rig.commits).toEqual([]);
+    expect(graph()?.disabled).toBe(true);
   });
 });
 
@@ -108,8 +111,8 @@ describe("RawDenoisePanel explanations", () => {
   });
 
   it("puts the graph's how-to in its tooltip, not in the panel's text", () => {
-    const { view } = setup({ [KEY.on]: 1 });
+    const { graph } = setup({ [KEY.on]: 1 });
     expect(screen.queryByText(HINT)).toBeNull();
-    expect(view.container.querySelector("canvas")?.getAttribute("title")).toBe(HINT);
+    expect(graph()?.title).toBe(HINT);
   });
 });

@@ -53,5 +53,5 @@ export function resetAll(): void {
   if (!api) return;
   const dev = api.stores.useDevelopStore.getState();
   dev.setDynParams(resetPatch());
-  void dev.commitEdit("RAW denoise reset");
+  void dev.commitEdit("RAW denoise reset", { detail: "All settings" });
 }
