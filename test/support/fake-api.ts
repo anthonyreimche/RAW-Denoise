@@ -57,6 +57,8 @@ export interface Rig {
   sliders(root: ParentNode): SliderProps[];
   /** The latest props of the band curve editor, or null before it is drawn. */
   bandEditor(): BandCurveEditorProps | null;
+  /** Every key the extension asked api.i18n for, in any language. */
+  asked: Set<string>;
 }
 
 export const NIKON_RAW: FakePhoto = { mimeType: "image/x-nikon-nef", exif: { cameraMake: "NIKON CORPORATION", cameraModel: "NIKON D3100" } };
@@ -100,7 +102,20 @@ export const RESOLVED_TOKENS: ResolvedTokens = {
   fontFamily: "Inter, sans-serif",
 };
 
-export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto = NIKON_RAW): Rig {
+/** Fills `{name}` placeholders the way core does; plural forms aren't needed here. */
+const fill = (text: string, values?: Readonly<Record<string, string | number>>): string =>
+  text.replace(/\{(\w+)\}/g, (token, name: string) => (values?.[name] === undefined ? token : String(values[name])));
+
+export function fakeApi(
+  initial: Record<string, unknown> = {},
+  photo: FakePhoto = NIKON_RAW,
+  { language = "en", messages = {} as Record<string, string> } = {},
+): Rig {
+  const asked = new Set<string>();
+  const t = (key: string, values?: Readonly<Record<string, string | number>>): string => {
+    asked.add(key);
+    return fill(messages[key] ?? key, values);
+  };
   const panels: PanelContribution[] = [];
   const stages: ProcessingStageContribution[] = [];
   const unregistered: string[] = [];
@@ -191,6 +206,13 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
       set: (key: string, value: unknown) => void settings.set(key, value),
     },
     stores: { useDevelopStore: develop, useCatalogStore: catalog },
+    i18n: {
+      t,
+      useT: () => t,
+      language: () => language,
+      useLanguage: () => language,
+      onChange: () => () => {},
+    },
   };
 
   return {
@@ -205,6 +227,7 @@ export function fakeApi(initial: Record<string, unknown> = {}, photo: FakePhoto 
     params: () => develop.getState().paramBag,
     commits,
     details,
+    asked,
     bandEditor: () => bandEditor,
     sliders: (root) =>
       [...root.querySelectorAll("[data-slider]")].map((el) => {

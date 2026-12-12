@@ -24,7 +24,13 @@ export function activate(host: SafelightAPI): void {
     defaultDock: { module: "develop", direction: "right", order: 6, width: 268 },
     modules: ["develop"],
     onReset: resetAll,
-    switch: { param: KEY.on, useDisabled: () => (usePhotoKind(host).isRaw ? undefined : RAW_ONLY) },
+    switch: {
+      param: KEY.on,
+      useDisabled: () => {
+        const t = host.i18n.useT();
+        return usePhotoKind(host).isRaw ? undefined : t(RAW_ONLY);
+      },
+    },
   });
 }
 

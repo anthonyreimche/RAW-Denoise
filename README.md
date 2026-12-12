@@ -46,6 +46,10 @@ npm run test:gpu   # the stages on Safelight's real renderer
 
 The tests compare the model against a line-by-line transcription of the reference C implementation (`test/dt-reference.ts`): the thresholds exactly, and the denoise of every sensel to within float precision, borders included. The GPU suite runs every pass on a real GLSL ES 3.00 driver and checks the rendered result against the model.
 
+## Languages
+
+From 1.3.0, on Safelight 3.2.11 or newer, the panel follows Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
+
 ## Credits
 
 RAW Denoise is a port of darktable's raw denoise module (`src/iop/rawdenoise.c`, `src/common/dwt.c`). The reference implementation above is darktable 5.6.1, which the Accuracy comparison and `test/dt-reference.ts` follow.

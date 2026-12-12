@@ -30,6 +30,7 @@ export function RawDenoisePanel() {
   const { BandCurveEditor, Slider } = api.components;
   const { SegmentedControl, Stack } = api.ui;
   const scope = api.develop.useParamScope();
+  const t = api.i18n.useT();
   const { isRaw, capture } = usePhotoKind(api);
   const [tab, setTab] = React.useState(() => api.settings.get(TAB_SETTING, 0));
   const [radius, setRadius] = React.useState<number>(RADIUS.initial);
@@ -46,7 +47,7 @@ export function RawDenoisePanel() {
   const inks = [undefined, tokens.labelRed, tokens.labelGreen, tokens.labelBlue];
   const curves: BandCurve[] = CURVES.map((_, i) => ({
     values: p.curves[i],
-    label: CURVE_NAMES[i],
+    label: i === 0 ? t(CURVE_NAMES[i]) : CURVE_NAMES[i],
     color: inks[i],
     baseline: NEUTRAL,
     evaluate,
@@ -58,32 +59,33 @@ export function RawDenoisePanel() {
         size="sm"
         disabled={!isRaw}
         value={String(tab)}
-        options={TABS}
+        options={TABS.map((o, i) => (i === 0 ? { ...o, label: t(o.label) } : o))}
         onChange={(v) => {
           setTab(Number(v));
           api.settings.set(TAB_SETTING, Number(v));
         }}
       />
       <BandCurveEditor
-        label={`Noise curve, ${CURVE_NAMES[tab]}`}
+        label={tab === 0 ? t("Noise curve, all channels") : t("Noise curve, {channel}", { channel: CURVE_NAMES[tab] })}
         positions={NODE_X}
         curves={curves}
         active={tab}
         radius={radius}
         radiusBounds={RADIUS_BOUNDS}
         onRadiusChange={setRadius}
-        labels={EDGES}
+        labels={{ left: t(EDGES.left), right: t(EDGES.right), top: t(EDGES.top), bottom: t(EDGES.bottom) }}
         onChange={writeCurve}
+        // Undo's step names are stored with the edit, so they stay English.
         onCommit={(_edit, curve) => scope.commit("RAW denoise curve", { detail: CURVE_NAMES[curve] })}
         onReset={(index) => {
           writeCurve(NODE_X.map(() => NEUTRAL), index);
           scope.commit("RAW denoise curve", { detail: CURVE_NAMES[index] });
         }}
-        title={HINT}
+        title={t(HINT)}
         disabled={!isRaw}
       />
       <Slider
-        label="Noise threshold"
+        label={t("Noise threshold")}
         value={snapThreshold(p.threshold)}
         min={THRESHOLD.min}
         max={THRESHOLD.sliderMax}

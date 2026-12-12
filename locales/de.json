@@ -1,0 +1,14 @@
+{
+  "RAW Denoise": "RAW-Entrauschung",
+  "RAW denoise works on RAW photos only.": "Die RAW-Entrauschung wirkt nur bei RAW-Fotos.",
+  "All": "Alle",
+  "all channels": "alle Kanäle",
+  "Noise curve, all channels": "Rauschkurve, alle Kanäle",
+  "Noise curve, {channel}": "Rauschkurve, {channel}",
+  "coarse": "grob",
+  "fine": "fein",
+  "smooth": "glatt",
+  "noisy": "verrauscht",
+  "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.": "Ziehen Sie im Diagramm, um die Stärke von groben bis zu feinen Details zu formen; das Mausrad legt fest, wie weit ein Ziehen reicht; ein Doppelklick setzt die Kurve zurück.",
+  "Noise threshold": "Rauschschwellenwert"
+}

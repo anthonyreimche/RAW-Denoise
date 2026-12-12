@@ -1,0 +1,14 @@
+{
+  "RAW Denoise": "RAW 降噪",
+  "RAW denoise works on RAW photos only.": "RAW 降噪仅适用于 RAW 照片。",
+  "All": "全部",
+  "all channels": "所有通道",
+  "Noise curve, all channels": "噪点曲线，所有通道",
+  "Noise curve, {channel}": "噪点曲线，{channel}",
+  "coarse": "粗糙",
+  "fine": "精细",
+  "smooth": "平滑",
+  "noisy": "噪点多",
+  "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.": "在图表上拖动，可从粗糙到精细细节调整强度；滚轮设置拖动的影响范围；双击可重置曲线。",
+  "Noise threshold": "噪点阈值"
+}

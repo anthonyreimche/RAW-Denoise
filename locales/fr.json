@@ -1,0 +1,14 @@
+{
+  "RAW Denoise": "Débruitage RAW",
+  "RAW denoise works on RAW photos only.": "Le débruitage RAW ne s'applique qu'aux photos RAW.",
+  "All": "Tout",
+  "all channels": "toutes les couches",
+  "Noise curve, all channels": "Courbe de bruit, toutes les couches",
+  "Noise curve, {channel}": "Courbe de bruit, {channel}",
+  "coarse": "grossier",
+  "fine": "fin",
+  "smooth": "lisse",
+  "noisy": "bruité",
+  "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.": "Faites glisser sur le graphique pour régler la force des détails grossiers aux détails fins ; la molette règle la portée d'un glissement ; un double-clic réinitialise la courbe.",
+  "Noise threshold": "Seuil de bruit"
+}

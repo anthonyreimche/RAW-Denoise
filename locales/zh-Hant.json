@@ -1,0 +1,14 @@
+{
+  "RAW Denoise": "RAW 降噪",
+  "RAW denoise works on RAW photos only.": "RAW 降噪僅適用於 RAW 相片。",
+  "All": "全部",
+  "all channels": "所有色版",
+  "Noise curve, all channels": "雜訊曲線，所有色版",
+  "Noise curve, {channel}": "雜訊曲線，{channel}",
+  "coarse": "粗略",
+  "fine": "精細",
+  "smooth": "平滑",
+  "noisy": "雜訊多",
+  "Drag the graph to shape the strength from coarse to fine detail; the wheel sets how wide a drag reaches; double-click resets the curve.": "在圖表上拖曳，可從粗略到精細細節調整強度；滾輪設定拖曳的影響範圍；按兩下可重設曲線。",
+  "Noise threshold": "雜訊臨界值"
+}
